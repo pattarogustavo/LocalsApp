@@ -90,10 +90,14 @@ export function PlacesAutocompleteInput({
   }, []);
 
   const handleSelect = useCallback((place: PlaceResult) => {
+    // Close first, apply the selection on the next tick — calling onSelect
+    // synchronously here can race with this Modal's own dismiss when it's
+    // nested inside a native formSheet screen, and the parent re-render can
+    // land mid-dismiss and get dropped visually.
     setModalVisible(false);
     setQuery('');
     setDebouncedQuery('');
-    onSelect(place);
+    setTimeout(() => onSelect(place), 50);
   }, [onSelect]);
 
   const handleClose = () => {
@@ -135,7 +139,6 @@ export function PlacesAutocompleteInput({
       <Modal
         visible={modalVisible}
         animationType="slide"
-        presentationStyle="pageSheet"
         onRequestClose={handleClose}
       >
         <View style={[styles.modal, { backgroundColor: colors.background }]}>

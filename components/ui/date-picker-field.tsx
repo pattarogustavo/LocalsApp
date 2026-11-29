@@ -127,8 +127,13 @@ export function DatePickerField({
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => {
-                  onChange(tempDate);
+                  // Close first, apply the value on the next tick — calling
+                  // onChange synchronously here can race with this Modal's
+                  // own dismiss when it's nested inside a native formSheet
+                  // screen, and the parent re-render can land mid-dismiss
+                  // and get dropped visually.
                   setShowPicker(false);
+                  setTimeout(() => onChange(tempDate), 50);
                 }}
               >
                 <Text style={styles.iosDoneText}>{t.common.confirm}</Text>

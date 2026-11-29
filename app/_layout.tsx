@@ -22,6 +22,7 @@ import { registerForPushAsync } from "@/lib/push";
 import { TranslatingIndicator } from "@/components/translating-indicator";
 import { configureRevenueCat, loginRevenueCat } from "@/config/revenuecat";
 import { CrashDebugBoundary } from "@/components/crash-debug-boundary";
+import { staticSheetOptions } from "@/utils/sheet-presentation";
 
 // Keep the native splash screen visible until we explicitly hide it below,
 // so the app never flashes to a blank screen while auth initializes.
@@ -322,6 +323,27 @@ export default function RootLayout() {
             <Stack.Screen name="paywall" />
             <Stack.Screen name="welcome-offer" options={{ animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="example-itinerary" options={{ presentation: 'modal' }} />
+
+            {/* Native iOS form sheets — presentation/detents MUST be static
+                here (push-time resolution), not set dynamically from inside
+                the pushed route. See utils/sheet-presentation.ts. */}
+            <Stack.Screen name="new-trip" options={staticSheetOptions([0.85, 1])} />
+            <Stack.Screen name="invites-inbox" options={staticSheetOptions([0.6, 1])} />
+            <Stack.Screen name="profile/language" options={staticSheetOptions('fitToContents')} />
+            <Stack.Screen name="profile/change-password" options={staticSheetOptions([0.7, 1])} />
+            <Stack.Screen name="profile/edit-profile" options={staticSheetOptions([0.8, 1])} />
+            <Stack.Screen name="profile/change-email" options={staticSheetOptions('fitToContents')} />
+            <Stack.Screen name="trip/[id]/place-detail" options={staticSheetOptions([0.6, 1])} />
+            <Stack.Screen name="trip/[id]/place-preview" options={staticSheetOptions([0.6, 1])} />
+            <Stack.Screen name="trip/[id]/edit-dates" options={staticSheetOptions('fitToContents')} />
+            <Stack.Screen name="trip/[id]/edit-destinations" options={staticSheetOptions([0.7, 1])} />
+            <Stack.Screen name="trip/[id]/currency-settings" options={staticSheetOptions('fitToContents')} />
+            <Stack.Screen name="trip/[id]/add-document" options={staticSheetOptions([0.8, 1])} />
+            <Stack.Screen name="trip/[id]/add-accommodation" options={staticSheetOptions([0.8, 1])} />
+            <Stack.Screen name="trip/[id]/new-expense" options={staticSheetOptions([0.85, 1])} />
+            <Stack.Screen name="trip/[id]/add-traveler" options={staticSheetOptions('fitToContents')} />
+            <Stack.Screen name="trip/[id]/photo-caption" options={staticSheetOptions('fitToContents')} />
+            <Stack.Screen name="trip/[id]/add-transport" options={staticSheetOptions([0.85, 1])} />
           </Stack>
           <StatusBar style="light" />
           <TranslatingIndicator />

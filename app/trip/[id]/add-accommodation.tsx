@@ -21,12 +21,6 @@ function withAlpha(hex: string, alpha: number): string {
   return `${hex}${a}`;
 }
 
-const TYPE_OPTIONS: { id: AccommodationType; label: string; icon: string }[] = [
-  { id: 'hotel', label: 'Hotel', icon: '🏨' },
-  { id: 'house', label: 'Casa / Apartamento', icon: '🏠' },
-  { id: 'other', label: 'Outro', icon: '📍' },
-];
-
 function nightsBetween(checkIn: string, checkOut: string) {
   const a = new Date(checkIn);
   const b = new Date(checkOut);
@@ -41,6 +35,12 @@ export default function AddAccommodationScreen() {
   const trip = useTripsStore((s) => s.trips.find((tr) => tr.id === tripId));
   const addAccommodation = useTripsStore((s) => s.addAccommodation);
   const destination = trip?.destinations.find((d) => d.id === destinationId);
+
+  const TYPE_OPTIONS: { id: AccommodationType; label: string; icon: string }[] = [
+    { id: 'hotel', label: t.accommodation.typeHotel, icon: '🏨' },
+    { id: 'house', label: t.accommodation.typeHouse, icon: '🏠' },
+    { id: 'other', label: t.accommodation.typeOther, icon: '📍' },
+  ];
 
   const [type, setType] = useState<AccommodationType>('hotel');
   const [checkIn, setCheckIn] = useState<Date>(new Date(trip?.startDate ?? Date.now()));

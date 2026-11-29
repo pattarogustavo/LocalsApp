@@ -13,8 +13,10 @@ import { router } from 'expo-router';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { useTripsStore } from '@/store/trips';
+import { useAuthStore } from '@/store/auth';
 import type { Trip, AccommodationType } from '@/types/voyage';
 import { useTranslation } from '@/hooks/use-translation';
+import { toDateLocale } from '@/utils/date-locale';
 import type { TripPermissions } from '@/hooks/use-trip-permissions';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -22,21 +24,11 @@ function withAlpha(hex: string, alpha: number): string {
   return `${hex}${a}`;
 }
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-const TYPE_OPTIONS: { id: AccommodationType; label: string; icon: string }[] = [
-  { id: 'hotel', label: 'Hotel', icon: '🏨' },
-  { id: 'house', label: 'Casa / Apartamento', icon: '🏠' },
-  { id: 'other', label: 'Outro', icon: '📍' },
-];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-function formatDate(iso: string) {
+function formatDate(iso: string, locale: string) {
   const d = new Date(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }
 
 function nightsBetween(checkIn: string, checkOut: string) {
@@ -56,6 +48,12 @@ export function AccommodationBlock({ trip, permissions }: AccommodationBlockProp
   const t = useTranslation();
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const locale = toDateLocale(useAuthStore((s) => s.preferredLanguage));
+  const TYPE_OPTIONS: { id: AccommodationType; label: string; icon: string }[] = [
+    { id: 'hotel', label: t.accommodation.typeHotel, icon: '🏨' },
+    { id: 'house', label: t.accommodation.typeHouse, icon: '🏠' },
+    { id: 'other', label: t.accommodation.typeOther, icon: '📍' },
+  ];
   const { canEdit } = permissions;
   const removeAccommodation = useTripsStore((s) => s.removeAccommodation);
   const openAddAccommodation = (destinationId: string) =>
@@ -92,7 +90,7 @@ export function AccommodationBlock({ trip, permissions }: AccommodationBlockProp
                       <View style={styles.accInfo}>
                         <Text style={styles.accName}>{acc.name}</Text>
                         <Text style={styles.accDates}>
-                          {formatDate(acc.checkIn)} → {formatDate(acc.checkOut)} ·                           {nights} {t.accommodation.nights}
+                          {formatDate(acc.checkIn, locale)} → {formatDate(acc.checkOut, locale)} ·                           {nights} {t.accommodation.nights}
                         </Text>
                         {acc.confirmationCode && (
                           <Text style={styles.accCode}>Reserva: {acc.confirmationCode}</Text>
