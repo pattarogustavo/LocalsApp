@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { useTripsStore } from '@/store/trips';
@@ -13,7 +13,7 @@ import { DatePickerField } from '@/components/ui/date-picker-field';
 import { DocAttachField } from '@/components/ui/doc-attach-field';
 import { trpc } from '@/lib/trpc';
 import { useTranslation } from '@/hooks/use-translation';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -106,9 +106,8 @@ export default function AddAccommodationScreen() {
   };
 
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.8, 1.0])} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 24 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetBody contentContainerStyle={{ paddingTop: 20 }}>
         <Text style={{ fontSize: 22, fontFamily: 'serif', fontStyle: 'italic', color: colors.foreground, marginBottom: 20 }}>
           {t.accommodation.addTitle} {destination.name}
         </Text>
@@ -235,16 +234,19 @@ export default function AddAccommodationScreen() {
           onRemove={() => setConfirmationDocUri(null)}
         />
 
+      </SheetBody>
+
+      <SheetFooter>
         <TouchableOpacity
           onPress={handleSave}
           disabled={!canSave}
           activeOpacity={0.7}
-          style={[styles.saveBtn, { backgroundColor: canSave ? colors.primary : colors.border }]}
+          style={[styles.saveBtn, { backgroundColor: canSave ? colors.primary : colors.border, marginTop: 0 }]}
         >
           <Text style={[styles.saveBtnText, { color: canSave ? colors.textOnPrimary : colors.muted }]}>{t.accommodation.save}</Text>
         </TouchableOpacity>
-      </ScrollView>
-    </>
+      </SheetFooter>
+    </SheetView>
   );
 }
 

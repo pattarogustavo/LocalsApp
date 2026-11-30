@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTripsStore } from '@/store/trips';
 import { trpc } from '@/lib/trpc';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 
 function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -28,6 +28,7 @@ export default function PlacePreviewScreen() {
     language?: string;
   }>();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const canEdit = canEditParam === '1';
   const result = useMemo(() => JSON.parse(resultData), [resultData]);
@@ -63,9 +64,8 @@ export default function PlacePreviewScreen() {
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.6, 1.0])} />
       <ScrollView style={{ flex: 1, backgroundColor: colors.background }} showsVerticalScrollIndicator={false}>
-        <View style={styles.detailContent}>
+        <View style={[styles.detailContent, { paddingBottom: bottomPad + 24 }]}>
           <Text style={styles.detailName}>{result.name}</Text>
           {result.rating ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, marginBottom: 12 }}>
@@ -113,7 +113,7 @@ export default function PlacePreviewScreen() {
 }
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
-  detailContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
+  detailContent: { paddingHorizontal: 20, paddingTop: 16 },
   detailName: { fontSize: 22, fontStyle: 'italic', fontWeight: '700', color: colors.foreground, lineHeight: 28 },
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
   detailRowLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, textTransform: 'uppercase' },

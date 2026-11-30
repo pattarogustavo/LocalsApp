@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { useAuthStore } from '@/store/auth';
 import { trpcVanilla } from '@/lib/trpc-vanilla';
@@ -9,7 +9,7 @@ import { CurrencyPicker } from '@/components/ui/currency-picker';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 /**
@@ -20,6 +20,7 @@ export default function CurrencySettingsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const t = useTranslation();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = useMemoStyles(colors);
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const trip = useTripsStore((s) => s.trips.find((tr) => tr.id === tripId));
@@ -98,8 +99,7 @@ export default function CurrencySettingsScreen() {
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors)} />
-      <View style={styles.sheet}>
+      <View style={[styles.sheet, { paddingBottom: bottomPad }]}>
         <Text style={styles.title}>{t.tripSettings.title}</Text>
 
         <Text style={styles.label}>{t.tripSettings.baseCurrency}</Text>

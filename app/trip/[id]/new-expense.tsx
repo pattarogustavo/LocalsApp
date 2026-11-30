@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { useAuthStore } from '@/store/auth';
 import { generateId } from '@/utils/trip-helpers';
@@ -12,7 +12,7 @@ import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { CurrencyPicker } from '@/components/ui/currency-picker';
 import { trpc } from '@/lib/trpc';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -115,9 +115,8 @@ export default function NewExpenseScreen() {
   };
 
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.85, 1.0])} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetBody contentContainerStyle={{ paddingTop: 20 }}>
         <Text style={{ fontSize: 22, fontFamily: 'serif', fontStyle: 'italic', color: colors.foreground, marginBottom: 20 }}>
           {t.expenses.newExpense}
         </Text>
@@ -217,11 +216,14 @@ export default function NewExpenseScreen() {
           <Text style={{ fontSize: 13, color: colors.textAccent, fontWeight: '600' }}>{t.travelers.addTraveler}</Text>
         </TouchableOpacity>
 
+      </SheetBody>
+
+      <SheetFooter>
         <TouchableOpacity onPress={handleAdd} activeOpacity={0.7} style={{ backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center' }}>
           <Text style={{ color: colors.textOnPrimary, fontWeight: '600', fontSize: 16 }}>{t.common.add}</Text>
         </TouchableOpacity>
-      </ScrollView>
-    </>
+      </SheetFooter>
+    </SheetView>
   );
 }
 

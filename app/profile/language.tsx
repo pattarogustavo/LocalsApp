@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 
 function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -25,22 +25,26 @@ const LANGUAGES = [
 export default function LanguageScreen() {
   const t = useTranslation();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const user = useAuthStore((s) => s.user);
-  const updateProfile = useAuthStore((s) => s.updateProfile);
-  const current = user?.preferredLanguage ?? 'pt';
+  // Read the top-level `preferredLanguage` — the same field `useTranslation`
+  // reads — not `user.preferredLanguage`: the latter only ever reflects the
+  // cached profile blob, so this list could (and did) show "Português" ticked
+  // while the whole app was still rendering in English.
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
+  const setLanguage = useAuthStore((s) => s.setLanguage);
+  const current = (preferredLanguage ?? 'pt').slice(0, 2);
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors)} />
-      <View style={styles.langSheet}>
+      <View style={[styles.langSheet, { paddingBottom: bottomPad }]}>
         <Text style={styles.langTitle}>{t.profile.languageTitle}</Text>
         <Text style={styles.langSubtitle}>{t.profile.languageSubtitle}</Text>
         {LANGUAGES.map((lang) => (
           <TouchableOpacity
             key={lang.code}
             style={[styles.langRow, current === lang.code && styles.langRowActive]}
-            onPress={() => { updateProfile({ preferredLanguage: lang.code }); router.back(); }}
+            onPress={() => { setLanguage(lang.code); router.back(); }}
           >
             <Text style={styles.langFlag}>{lang.initials}</Text>
             <Text style={[styles.langLabel, current === lang.code && styles.langLabelActive]}>{lang.label}</Text>

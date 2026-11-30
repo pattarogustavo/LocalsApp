@@ -99,13 +99,14 @@ export default function ProfileScreen() {
   const t = useTranslation();
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { user, logout, updateProfile, themeMode, setThemeMode } = useAuthStore(
+  const { user, logout, updateProfile, themeMode, setThemeMode, preferredLanguage } = useAuthStore(
     useShallow((s) => ({
       user: s.user,
       logout: s.logout,
       updateProfile: s.updateProfile,
       themeMode: s.themeMode,
       setThemeMode: s.setThemeMode,
+      preferredLanguage: s.preferredLanguage,
     })),
   );
   const { status, isActive, isExpired, subscriptionExpiresAt, plan } = useSubscription();
@@ -114,7 +115,9 @@ export default function ProfileScreen() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const deleteAccountMutation = trpc.user.deleteAccount.useMutation();
 
-  const currentLang = user?.preferredLanguage ?? 'pt';
+  // Same reason as in app/profile/language.tsx: the active language lives in
+  // the top-level store field, not on the cached user object.
+  const currentLang = (preferredLanguage ?? 'pt').slice(0, 2);
   const currentLangLabel = LANGUAGES.find((l) => l.code === currentLang)?.label ?? 'Português';
   const locale = LOCALE_MAP[currentLang] ?? 'pt-BR';
 

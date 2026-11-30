@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, Alert, StyleSheet } from 'react-native';
+import { Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Stack, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -59,9 +59,8 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.7, 1.0])} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetBody contentContainerStyle={{ paddingTop: 20 }}>
         <Text style={styles.pwTitle}>{t.profile.changePasswordTitle}</Text>
         <Text style={styles.pwLabel}>{t.profile.currentPassword}</Text>
         <TextInput style={styles.pwInput} value={current} onChangeText={setCurrent} secureTextEntry placeholder="••••••••" placeholderTextColor={colors.muted} />
@@ -69,11 +68,13 @@ export default function ChangePasswordScreen() {
         <TextInput style={styles.pwInput} value={next} onChangeText={setNext} secureTextEntry placeholder={t.profile.newPasswordPlaceholder} placeholderTextColor={colors.muted} />
         <Text style={styles.pwLabel}>{t.profile.confirmPassword}</Text>
         <TextInput style={styles.pwInput} value={confirm} onChangeText={setConfirm} secureTextEntry placeholder={t.profile.confirmPasswordPlaceholder} placeholderTextColor={colors.muted} />
-        <TouchableOpacity style={[styles.pwSaveBtn, loading && { opacity: 0.6 }]} onPress={handleSubmit} disabled={loading} activeOpacity={0.7}>
+      </SheetBody>
+      <SheetFooter>
+        <TouchableOpacity style={[styles.pwSaveBtn, { marginTop: 0 }, loading && { opacity: 0.6 }]} onPress={handleSubmit} disabled={loading} activeOpacity={0.7}>
           {loading ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.pwSaveBtnText}>{t.profile.savePassword}</Text>}
         </TouchableOpacity>
-      </ScrollView>
-    </>
+      </SheetFooter>
+    </SheetView>
   );
 }
 

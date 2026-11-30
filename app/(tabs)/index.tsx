@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTripDraftStore } from '@/store/trip-draft';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -191,7 +192,7 @@ export default function HomeScreen() {
           </View>
           <View className="flex-row gap-2">
             <TouchableOpacity
-              onPress={() => router.push('/new-trip')}
+              onPress={() => { useTripDraftStore.getState().reset(); router.push('/new-trip'); }}
               className="w-10 h-10 rounded-full bg-primary items-center justify-center"
             >
               <Ionicons name="add" size={20} color={colors.textOnPrimary} />
@@ -257,7 +258,7 @@ export default function HomeScreen() {
           /* Empty state - Create first trip CTA */
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => router.push('/new-trip')}
+            onPress={() => { useTripDraftStore.getState().reset(); router.push('/new-trip'); }}
             style={{
               marginHorizontal: 24,
               marginBottom: 24,

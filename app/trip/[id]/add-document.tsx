@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Platform, ScrollView, Linking, Alert, Image, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, Platform, Linking, Alert, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { generateId } from '@/utils/trip-helpers';
 import type { Document } from '@/types/voyage';
@@ -12,7 +12,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { trpcVanilla } from '@/lib/trpc-vanilla';
 import { getApiBaseUrl } from '@/constants/api';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -143,9 +143,8 @@ export default function AddDocumentScreen() {
   };
 
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.8, 1.0])} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 24 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetBody contentContainerStyle={{ paddingTop: 20 }}>
         <Text style={{ fontSize: 22, fontFamily: 'serif', fontStyle: 'italic', color: colors.foreground, marginBottom: 20 }}>
           {t.documents.title}
         </Text>
@@ -248,6 +247,9 @@ export default function AddDocumentScreen() {
           </>
         )}
 
+      </SheetBody>
+
+      <SheetFooter>
         <TouchableOpacity
           onPress={handleAdd}
           activeOpacity={0.7}
@@ -256,7 +258,7 @@ export default function AddDocumentScreen() {
         >
           <Text style={{ color: colors.textOnPrimary, fontWeight: '600', fontSize: 16 }}>{t.documents.addDocument}</Text>
         </TouchableOpacity>
-      </ScrollView>
-    </>
+      </SheetFooter>
+    </SheetView>
   );
 }

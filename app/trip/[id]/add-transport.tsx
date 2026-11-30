@@ -5,7 +5,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ScalePressable } from '@/components/ui/scale-pressable';
 import { useTripsStore } from '@/store/trips';
 import { generateId } from '@/utils/trip-helpers';
@@ -20,7 +20,7 @@ import { getApiBaseUrl } from '@/constants/api';
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuthStore } from '@/store/auth';
 import { useColors } from '@/hooks/use-colors';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetTitle, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 import {
   withAlpha, BETWEEN_MODE_KEYS, formatTime, buildLegs, requestNotifPermission,
@@ -415,12 +415,20 @@ export default function AddTransportScreen() {
     </View>
   );
 
+  const canAdd =
+    (mode === 'flight' && !!selectedFlight) ||
+    (mode === 'car' && !!carOrigin.trim() && !!carDest.trim() && !!carArrival) ||
+    ((mode === 'train' || mode === 'bus' || mode === 'ferry') && !!tbfOriginStation && !!tbfDestStation && !!tbfDeparture) ||
+    (mode === 'other' && otherName.trim().length > 0);
+
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.85, 1.0])} />
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingTop: 8 }}>
-        <Text style={[styles.modalTitle, { marginBottom: 12 }]}>{t.transport.addTitle}</Text>
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetTitle style={{ paddingHorizontal: 20 }}>{t.transport.addTitle}</SheetTitle>
+      {/* `flex: 1` is load-bearing: without it this ScrollView, sitting next
+          to a fixed-height title inside a flex column, can end up with a
+          frame that ignores the title and draws over it — the bug that hit
+          "Editar Destinos". See components/ui/sheet-layout.tsx. */}
+      <SheetBody contentContainerStyle={{ paddingHorizontal: 20 }}>
 
           {/* Leg selector */}
           <Text style={styles.inputLabel}>{t.transport.legLabel}</Text>
@@ -865,19 +873,17 @@ export default function AddTransportScreen() {
             </>
           ) : null}
 
-          {(
-            (mode === 'flight' && !!selectedFlight) ||
-            (mode === 'car' && carOrigin.trim() && carDest.trim() && !!carArrival) ||
-            ((mode === 'train' || mode === 'bus' || mode === 'ferry') && !!tbfOriginStation && !!tbfDestStation && !!tbfDeparture) ||
-            (mode === 'other' && otherName.trim().length > 0)
-          ) && (
-            <ScalePressable style={styles.addBtn} onPress={handleAdd}>
-              <Text style={styles.addBtnText}>{t.transport.addTransportBtn}</Text>
-            </ScalePressable>
-          )}
-          <View style={{ height: 20 }} />
-        </ScrollView>
-      </View>
-    </>
+        </SheetBody>
+
+      <SheetFooter>
+        <ScalePressable
+          style={[styles.addBtn, { marginTop: 0, marginBottom: 0, opacity: canAdd ? 1 : 0.4 }]}
+          onPress={canAdd ? handleAdd : undefined}
+          disabled={!canAdd}
+        >
+          <Text style={styles.addBtnText}>{t.transport.addTransportBtn}</Text>
+        </ScalePressable>
+      </SheetFooter>
+    </SheetView>
   );
 }

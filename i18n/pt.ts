@@ -1017,6 +1017,7 @@ export const pt = {
     endDate: 'Término',
     destsTitle: 'Editar Destinos',
     daysAllocated: 'dias alocados',
+    daysAllocatedOf: '{allocated} de {total} dias alocados',
     exceedsItinerary: '— excede o roteiro',
     addDestination: 'Adicionar destino',
     searchCity: 'Buscar cidade ou região...',

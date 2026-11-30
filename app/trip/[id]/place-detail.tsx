@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Alert } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Place, PlaceAttachment } from '@/types/voyage';
@@ -10,7 +10,7 @@ import { generateId } from '@/utils/trip-helpers';
 import { DocAttachField } from '@/components/ui/doc-attach-field';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 
 // A secondary decorative accent (teal-green) used only for low-opacity icon/
 // background tints — matches places-screen.tsx's own constant.
@@ -66,6 +66,7 @@ export default function PlaceDetailScreen() {
     canEdit?: string;
   }>();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const t = useTranslation();
   const canEdit = canEditParam === '1';
@@ -143,7 +144,6 @@ export default function PlaceDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.6, 1.0])} />
       <ScrollView style={{ flex: 1, backgroundColor: colors.background }} showsVerticalScrollIndicator={false}>
         {place.imageUrl ? (
           <Image source={{ uri: place.imageUrl }} style={styles.placePhoto} contentFit="cover" cachePolicy="memory-disk" transition={150} />
@@ -153,7 +153,7 @@ export default function PlaceDetailScreen() {
           </View>
         )}
 
-        <View style={styles.detailContent}>
+        <View style={[styles.detailContent, { paddingBottom: bottomPad + 24 }]}>
           <Text style={styles.detailName}>{place.name}</Text>
           <Text style={styles.detailCategory}>{getCategoryLabel(t, place.category)}</Text>
 
@@ -259,7 +259,7 @@ export default function PlaceDetailScreen() {
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   placePhoto: { height: 180, marginHorizontal: 16, borderRadius: 16, marginTop: 12 },
   placePhotoPlaceholder: { height: 180, marginHorizontal: 16, borderRadius: 16, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
-  detailContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
+  detailContent: { paddingHorizontal: 20, paddingTop: 16 },
   detailName: { fontSize: 22, fontStyle: 'italic', fontWeight: '700', color: colors.foreground, lineHeight: 28 },
   detailCategory: { fontSize: 13, color: colors.muted, marginTop: 2, marginBottom: 12 },
   detailDesc: { fontSize: 14, color: colors.muted, lineHeight: 20, marginBottom: 14 },

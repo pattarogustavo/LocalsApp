@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, Alert, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Stack, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -48,9 +48,8 @@ export default function ChangeEmailScreen() {
   };
 
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors)} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetBody contentContainerStyle={{ paddingTop: 20 }}>
         <Text style={styles.pwTitle}>{t.profile.editEmailTitle}</Text>
         <Text style={styles.pwLabel}>{t.profile.currentEmail}</Text>
         <View style={[styles.pwInput, styles.pwInputDisabled]}>
@@ -67,11 +66,13 @@ export default function ChangeEmailScreen() {
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <TouchableOpacity style={[styles.pwSaveBtn, loading && { opacity: 0.6 }]} onPress={handleSubmit} disabled={loading} activeOpacity={0.7}>
+      </SheetBody>
+      <SheetFooter>
+        <TouchableOpacity style={[styles.pwSaveBtn, { marginTop: 0 }, loading && { opacity: 0.6 }]} onPress={handleSubmit} disabled={loading} activeOpacity={0.7}>
           {loading ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.pwSaveBtnText}>{t.profile.sendConfirmation}</Text>}
         </TouchableOpacity>
-      </ScrollView>
-    </>
+      </SheetFooter>
+    </SheetView>
   );
 }
 

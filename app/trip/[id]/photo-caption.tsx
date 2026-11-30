@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Image, TextInput, StyleSheet } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { generateId } from '@/utils/trip-helpers';
 import type { TripPhoto } from '@/types/voyage';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 export default function PhotoCaptionScreen() {
   const { tripId, pendingUri } = useLocalSearchParams<{ tripId: string; pendingUri: string }>();
   const t = useTranslation();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const addPhoto = useTripsStore((s) => s.addPhoto);
   const [captionInput, setCaptionInput] = useState('');
@@ -36,8 +37,7 @@ export default function PhotoCaptionScreen() {
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors)} />
-      <View style={styles.captionModalSheet}>
+      <View style={[styles.captionModalSheet, { paddingBottom: bottomPad }]}>
         <Text style={styles.captionModalTitle}>{t.photos.addCaption ?? 'Adicionar legenda'}</Text>
         {pendingUri ? <Image source={{ uri: pendingUri }} style={styles.captionPreview} resizeMode="cover" /> : null}
         <TextInput

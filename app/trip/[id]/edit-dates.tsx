@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { toDateLocale } from '@/utils/date-locale';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 export default function EditDatesScreen() {
@@ -16,6 +16,7 @@ export default function EditDatesScreen() {
     tripId: string; currentDate: string; currentDuration: string;
   }>();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const t = useTranslation();
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
@@ -59,8 +60,7 @@ export default function EditDatesScreen() {
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors)} />
-      <View style={[styles.editCard, { backgroundColor: colors.background }]}>
+      <View style={[styles.editCard, { backgroundColor: colors.background, paddingBottom: bottomPad }]}>
         <Text style={[styles.editCardTitle, { color: colors.foreground }]}>{t.tripEdit.datesTitle}</Text>
 
         <Text style={{ fontSize: 11, color: colors.muted, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>{t.tripEdit.startDate}</Text>

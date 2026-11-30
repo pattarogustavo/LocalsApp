@@ -1,13 +1,12 @@
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
 import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { trpc } from '@/lib/trpc';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 import type { Trip } from '@/types/voyage';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -18,6 +17,7 @@ function withAlpha(hex: string, alpha: number): string {
 /** Pending trip-share invites addressed to the current user — [0.6, 1.0] sheet. */
 export default function InvitesInboxScreen() {
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const t = useTranslation();
   const user = useAuthStore((s) => s.user);
@@ -53,8 +53,7 @@ export default function InvitesInboxScreen() {
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.6, 1.0])} />
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingBottom: bottomPad }]}>
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: colors.foreground, flex: 1 }]}>
             {t.sharing.inboxTitle}

@@ -1,10 +1,10 @@
 import React from 'react';
-import { View, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { AddTravelerForm } from '@/components/trip/travelers-block';
 import { useColors } from '@/hooks/use-colors';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
 import { trpc } from '@/lib/trpc';
 
 /**
@@ -16,24 +16,25 @@ import { trpc } from '@/lib/trpc';
 export default function AddTravelerScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const colors = useColors();
+  const bottomPad = useSheetBottomPadding();
   const travelers = useTripsStore((s) => s.trips.find((tr) => tr.id === tripId)?.travelers ?? []);
   const utils = trpc.useUtils();
 
   return (
     <>
-      <Stack.Screen options={sheetScreenOptions(colors)} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <ScrollView contentContainerStyle={{ padding: 24, gap: 14, backgroundColor: colors.background, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          <View style={{ gap: 14 }}>
-            <AddTravelerForm
-              tripId={tripId}
-              travelers={travelers}
-              onDone={() => router.back()}
-              onInviteSent={() => utils.sharing.listSentByMe.invalidate()}
-            />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      {/* No KeyboardAvoidingView / ScrollView here on purpose: this sheet
+          uses the `fitToContents` detent, so UIKit sizes the sheet FROM this
+          content — a `flex: 1` wrapper would be measuring against a height
+          that doesn't exist yet. A native formSheet is moved by UIKit when
+          the keyboard appears, so it doesn't need one either. */}
+      <View style={{ padding: 24, paddingBottom: bottomPad + 24, gap: 14, backgroundColor: colors.background }}>
+        <AddTravelerForm
+          tripId={tripId}
+          travelers={travelers}
+          onDone={() => router.back()}
+          onInviteSent={() => utils.sharing.listSentByMe.invalidate()}
+        />
+      </View>
     </>
   );
 }

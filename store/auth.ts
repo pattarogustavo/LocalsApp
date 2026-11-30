@@ -68,7 +68,9 @@ function supabaseUserToAuthUser(
     subscriptionPlan: profile?.subscriptionPlan ?? null,
     subscriptionExpiresAt: profile?.subscriptionExpiresAt ?? null,
     avatarUri: profile?.avatarUri ?? null,
-    preferredLanguage: profile?.preferredLanguage ?? null,
+    // Deliberately NOT read back from the cached profile — see setSession.
+    // The caller overwrites this with the value from LANG_KEY.
+    preferredLanguage: null,
   };
 }
 
@@ -104,8 +106,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (raw) profile = JSON.parse(raw);
     } catch {}
 
-    const user = supabaseUserToAuthUser(session.user, profile);
-    const lang = user.preferredLanguage ?? profile?.preferredLanguage ?? (await AsyncStorage.getItem(LANG_KEY)) ?? 'pt';
+    // LANGUAGE: `LANG_KEY` is the ONLY store for the UI language. It is the
+    // one thing both language pickers write unconditionally — the onboarding
+    // one runs while `user` is still null, so it cannot touch the cached
+    // profile at all — and the language is not persisted server-side, so the
+    // copy that used to live inside the cached profile blob was pure
+    // duplication. Resolving from that blob first (as this did) meant a
+    // language picked before logging in was silently discarded by the stale
+    // value inside it the moment the session was restored: that is how the
+    // whole app reverted to English while Profile still showed "Português"
+    // as the selected language.
+    const lang = (await AsyncStorage.getItem(LANG_KEY).catch(() => null)) ?? 'pt';
+    // Mirror it onto the user object as well, so nothing reading
+    // `user.preferredLanguage` can disagree with the language actually in use.
+    const user = { ...supabaseUserToAuthUser(session.user, profile), preferredLanguage: lang };
     set({ session, user, preferredLanguage: lang });
 
     // Refresh subscription/profile data from the server in the background —

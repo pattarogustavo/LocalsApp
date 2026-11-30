@@ -991,6 +991,7 @@ export const it: Translations = {
     endDate: 'Fine',
     destsTitle: 'Modifica destinazioni',
     daysAllocated: 'giorni assegnati',
+    daysAllocatedOf: '{allocated} di {total} giorni assegnati',
     exceedsItinerary: '\u2014 supera l\'itinerario',
     addDestination: 'Aggiungi destinazione',
     searchCity: 'Cerca città o regione...',

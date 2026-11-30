@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, Alert, StyleSheet } from 'react-native';
+import { Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Stack, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore } from '@/store/auth';
 import { trpc } from '@/lib/trpc';
@@ -9,7 +9,7 @@ import { UsernameField, type UsernameFieldStatus } from '@/components/ui/usernam
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { sheetScreenOptions } from '@/utils/sheet-presentation';
+import { SheetBody, SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -59,9 +59,8 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <>
-      <Stack.Screen options={sheetScreenOptions(colors, [0.8, 1.0])} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
+    <SheetView>
+      <SheetBody contentContainerStyle={{ paddingTop: 20 }}>
         <Text style={styles.pwTitle}>{t.profile.editProfileTitle}</Text>
         <Text style={styles.pwLabel}>{t.profile.name}</Text>
         <TextInput style={styles.pwInput} value={name} onChangeText={setName} placeholder={t.profile.namePlaceholder} placeholderTextColor={colors.muted} />
@@ -78,11 +77,13 @@ export default function EditProfileScreen() {
           numberOfLines={4}
           textAlignVertical="top"
         />
-        <TouchableOpacity style={[styles.pwSaveBtn, (loading || !canSubmit) && { opacity: 0.6 }]} onPress={handleSubmit} disabled={loading || !canSubmit} activeOpacity={0.7}>
+      </SheetBody>
+      <SheetFooter>
+        <TouchableOpacity style={[styles.pwSaveBtn, { marginTop: 0 }, (loading || !canSubmit) && { opacity: 0.6 }]} onPress={handleSubmit} disabled={loading || !canSubmit} activeOpacity={0.7}>
           {loading ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.pwSaveBtnText}>{t.profile.saveProfile}</Text>}
         </TouchableOpacity>
-      </ScrollView>
-    </>
+      </SheetFooter>
+    </SheetView>
   );
 }
 
