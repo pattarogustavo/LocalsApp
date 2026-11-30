@@ -57,8 +57,9 @@ export default function AddDocumentScreen() {
   const [attachedPreviewUri, setAttachedPreviewUri] = useState<string | null>(null);
   const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
   const [attachedIsImage, setAttachedIsImage] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  useDiscardConfirmation(docName.trim().length > 0 || attachedUrl != null);
+  useDiscardConfirmation(!isSaving && (docName.trim().length > 0 || attachedUrl != null));
 
   const handleAdd = async () => {
     if (!docName.trim() || uploading) return;
@@ -68,6 +69,7 @@ export default function AddDocumentScreen() {
       type: docType,
       url: attachedUrl ?? undefined,
     };
+    setIsSaving(true);
     await addDocument(tripId, doc);
     router.back();
   };

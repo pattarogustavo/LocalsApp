@@ -17,8 +17,9 @@ export default function PhotoCaptionScreen() {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const addPhoto = useTripsStore((s) => s.addPhoto);
   const [captionInput, setCaptionInput] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
-  useDiscardConfirmation(captionInput.trim().length > 0);
+  useDiscardConfirmation(!isSaving && captionInput.trim().length > 0);
 
   const confirmAddPhoto = async () => {
     const photo: TripPhoto = {
@@ -28,6 +29,7 @@ export default function PhotoCaptionScreen() {
       uploadedBy: t.travelers.you ?? 'Eu',
       uploadedAt: new Date().toISOString(),
     };
+    setIsSaving(true);
     await addPhoto(tripId, photo);
     router.back();
   };

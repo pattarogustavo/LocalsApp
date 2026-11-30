@@ -29,8 +29,9 @@ export default function EditDestinationsScreen() {
   const updateDestinations = useTripsStore((s) => s.updateDestinations);
 
   const [destinations, setDestinations] = useState<Destination[]>(trip?.destinations ?? []);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const isDirty = JSON.stringify(destinations) !== JSON.stringify(trip?.destinations ?? []);
+  const isDirty = !isSaving && JSON.stringify(destinations) !== JSON.stringify(trip?.destinations ?? []);
   useDiscardConfirmation(isDirty);
 
   if (!trip) return null;
@@ -96,6 +97,7 @@ export default function EditDestinationsScreen() {
   };
 
   const handleSave = async () => {
+    setIsSaving(true);
     await updateDestinations(tripId, destinations);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.back();

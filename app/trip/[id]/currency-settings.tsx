@@ -80,7 +80,10 @@ export default function CurrencySettingsScreen() {
             text: t.common.confirm,
             onPress: async () => {
               await recalculateTripCurrency(tripId, newCurrency, rates);
-              setLoading(false);
+              // Leave `loading` true — it keeps the discard-confirmation
+              // hook from intercepting this programmatic back navigation as
+              // if the user were abandoning an unsaved change, right after
+              // the new currency was actually saved.
               router.back();
             },
           },

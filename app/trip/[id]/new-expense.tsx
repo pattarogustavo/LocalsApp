@@ -57,8 +57,9 @@ export default function NewExpenseScreen() {
   const [expenseCurrency, setExpenseCurrency] = useState(trip?.lastExpenseCurrency || currency);
   const [rateText, setRateText] = useState('1');
   const [rateEditedManually, setRateEditedManually] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  useDiscardConfirmation(description.trim().length > 0 || amount.length > 0);
+  useDiscardConfirmation(!isSaving && (description.trim().length > 0 || amount.length > 0));
 
   const today = useMemo(() => new Date().toISOString(), []);
   const needsRate = expenseCurrency !== currency;
@@ -108,6 +109,7 @@ export default function NewExpenseScreen() {
       baseAmount: parsedAmount * exchangeRate,
       rateSource: !needsRate || (!rateEditedManually && rateQuery.data?.rates?.[0]?.rate != null) ? 'frankfurter' : 'manual',
     };
+    setIsSaving(true);
     await addExpense(tripId, expense);
     router.back();
   };

@@ -63,9 +63,13 @@ export default function AddAccommodationScreen() {
   const [confirmationCode, setConfirmationCode] = useState('');
   const [confirmationDocUri, setConfirmationDocUri] = useState<string | null>(null);
 
+  const [isSaving, setIsSaving] = useState(false);
+
   useDiscardConfirmation(
-    hotelName.trim().length > 0 || houseAddress.trim().length > 0 || otherName.trim().length > 0 ||
-    confirmationCode.trim().length > 0 || confirmationDocUri != null
+    !isSaving && (
+      hotelName.trim().length > 0 || houseAddress.trim().length > 0 || otherName.trim().length > 0 ||
+      confirmationCode.trim().length > 0 || confirmationDocUri != null
+    )
   );
 
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
@@ -96,6 +100,7 @@ export default function AddAccommodationScreen() {
       confirmationCode: confirmationCode.trim() || undefined,
       confirmationDocUri: confirmationDocUri || undefined,
     };
+    setIsSaving(true);
     await addAccommodation(tripId, acc);
     router.back();
   };

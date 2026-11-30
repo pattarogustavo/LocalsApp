@@ -28,8 +28,9 @@ export default function EditDatesScreen() {
   const initialDuration = parseInt(currentDuration, 10) || 1;
   const [pickerDate, setPickerDate] = useState(new Date(currentDate));
   const [duration, setDuration] = useState(initialDuration);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const isDirty = pickerDate.toISOString() !== new Date(currentDate).toISOString() || duration !== initialDuration;
+  const isDirty = !isSaving && (pickerDate.toISOString() !== new Date(currentDate).toISOString() || duration !== initialDuration);
   useDiscardConfirmation(isDirty);
 
   const adjustDate = (delta: number) => {
@@ -46,6 +47,7 @@ export default function EditDatesScreen() {
   endDate.setDate(endDate.getDate() + duration - 1);
 
   const handleSave = async () => {
+    setIsSaving(true);
     const newDate = pickerDate.toISOString();
     await updateStartDate(tripId, newDate);
     const start = new Date(newDate);

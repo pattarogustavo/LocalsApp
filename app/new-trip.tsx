@@ -103,8 +103,10 @@ export default function NewTripScreen() {
     };
 
     await addTrip(trip);
-    setIsCreating(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    // Leave `isCreating` true — it keeps the discard-confirmation hook from
+    // intercepting this programmatic back navigation as if the user were
+    // abandoning unsaved data, right after the trip was actually saved.
     router.back();
     router.push({ pathname: '/trip/[id]', params: { id: trip.id } });
   };
