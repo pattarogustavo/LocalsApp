@@ -18,13 +18,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTripsStore } from '@/store/trips';
+import { useTripDraftStore } from '@/store/trip-draft';
 import { useShallow } from 'zustand/react/shallow';
 import { reconcileTripReminders } from '@/lib/trip-notifications';
 import { TripCard, TripCardStacked, getImageForTrip } from '@/components/trip-card';
-import { CreateTripSheet } from '@/components/create-trip-sheet';
 import { isTripUpcoming, isTripPast, isTripOngoing, getTripName } from '@/utils/trip-helpers';
 import { mergeTripsWithShared, type SharedTripRow } from '@/utils/shared-trips';
 import type { Trip } from '@/types/voyage';
@@ -50,7 +50,6 @@ export default function HomeScreen() {
   const { trips, loadTrips, pruneRevokedSharedTrips } = useTripsStore(
     useShallow((s) => ({ trips: s.trips, loadTrips: s.loadTrips, pruneRevokedSharedTrips: s.pruneRevokedSharedTrips })),
   );
-  const [showCreate, setShowCreate] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -127,9 +126,24 @@ export default function HomeScreen() {
     router.push(`/trip/${trip.id}`);
   };
 
-  const handleTripCreated = (trip: Trip) => {
-    router.push(`/trip/${trip.id}`);
+  const openNewTripSheet = () => {
+    useTripDraftStore.getState().reset();
+    router.push('/new-trip');
   };
+
+  // The trip just created in the "Nova Viagem" sheet is opened from HERE, on
+  // the main stack, once this screen is focused again — i.e. after the sheet
+  // has finished dismissing. The sheet itself only records the id (see
+  // store/trip-draft.ts); pushing the trip from inside it would render the
+  // trip screen while the sheet is still on top of it.
+  useFocusEffect(
+    useCallback(() => {
+      const { createdTripId, setCreatedTripId } = useTripDraftStore.getState();
+      if (!createdTripId) return;
+      setCreatedTripId(null);
+      router.push(`/trip/${createdTripId}`);
+    }, [router]),
+  );
 
   // Pending invites addressed to me (inbox)
   const [showInbox, setShowInbox] = useState(false);
@@ -217,7 +231,7 @@ export default function HomeScreen() {
           </View>
           <View className="flex-row gap-2">
             <TouchableOpacity
-              onPress={() => setShowCreate(true)}
+              onPress={openNewTripSheet}
               className="w-10 h-10 rounded-full bg-primary items-center justify-center"
             >
               <Ionicons name="add" size={20} color={colors.textOnPrimary} />
@@ -283,7 +297,7 @@ export default function HomeScreen() {
           /* Empty state - Create first trip CTA */
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => setShowCreate(true)}
+            onPress={openNewTripSheet}
             style={{
               marginHorizontal: 24,
               marginBottom: 24,
@@ -385,13 +399,6 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
-
-      {/* Create Trip Sheet */}
-      <CreateTripSheet
-        visible={showCreate}
-        onClose={() => setShowCreate(false)}
-        onCreated={handleTripCreated}
-      />
 
       {/* Search Modal */}
       <Modal

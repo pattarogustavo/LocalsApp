@@ -207,7 +207,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   },
   fieldCompact: {
     // Matches the day-stepper and destination-input fields it sits next to
-    // in the "Nova Viagem" sheet (create-trip-sheet.tsx) — same background,
+    // in the "Nova Viagem" sheet (app/new-trip.tsx) — same background,
     // border and height so the row reads as one consistent set of fields.
     backgroundColor: colors.surface,
     borderColor: colors.border,

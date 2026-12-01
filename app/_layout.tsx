@@ -322,6 +322,30 @@ export default function RootLayout() {
             <Stack.Screen name="paywall" />
             <Stack.Screen name="welcome-offer" options={{ animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="example-itinerary" options={{ presentation: 'modal' }} />
+
+            {/* "Nova Viagem" — native iOS form sheet. These options MUST be
+                declared statically here: the navigator resolves a screen's
+                presentation and detents at push time, so a <Stack.Screen
+                options={...}/> rendered from inside the pushed route would
+                arrive too late to affect the push at all. */}
+            <Stack.Screen
+              name="new-trip"
+              options={{
+                headerShown: false,
+                presentation: 'formSheet',
+                // The sheet is as tall as its content — see app/new-trip.tsx,
+                // whose root view therefore has no flex: 1 and no fixed height.
+                sheetAllowedDetents: 'fitToContents',
+                sheetGrabberVisible: true,
+                // Matches the 24pt top corners the old hand-drawn sheet had.
+                sheetCornerRadius: 24,
+                // The date spinner and the destination search are nested
+                // native <Modal>s; opening one can make react-native-screens
+                // treat this sheet as blurred and, with the default
+                // freeze-on-blur behavior, tear it down mid-edit.
+                freezeOnBlur: false,
+              }}
+            />
           </Stack>
           <StatusBar style="light" />
           <TranslatingIndicator />
