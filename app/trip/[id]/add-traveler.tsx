@@ -1,10 +1,8 @@
 import React from 'react';
-import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTripsStore } from '@/store/trips';
 import { AddTravelerForm } from '@/components/trip/travelers-block';
-import { useColors } from '@/hooks/use-colors';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetContent, SheetView } from '@/components/ui/sheet-layout';
 import { trpc } from '@/lib/trpc';
 
 /**
@@ -15,26 +13,26 @@ import { trpc } from '@/lib/trpc';
  */
 export default function AddTravelerScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
-  const colors = useColors();
-  const bottomPad = useSheetBottomPadding();
   const travelers = useTripsStore((s) => s.trips.find((tr) => tr.id === tripId)?.travelers ?? []);
   const utils = trpc.useUtils();
 
   return (
-    <>
-      {/* No KeyboardAvoidingView / ScrollView here on purpose: this sheet
-          uses the `fitToContents` detent, so UIKit sizes the sheet FROM this
-          content — a `flex: 1` wrapper would be measuring against a height
-          that doesn't exist yet. A native formSheet is moved by UIKit when
-          the keyboard appears, so it doesn't need one either. */}
-      <View style={{ padding: 24, paddingBottom: bottomPad + 24, gap: 14, backgroundColor: colors.background }}>
+    <SheetView>
+      {/* No SheetTitle here: AddTravelerForm renders its own title row (with
+          a close button), since it's shared with a plain-Modal wrapper too —
+          see travelers-block.tsx. No ScrollView either: this sheet uses the
+          `fitToContents` detent, so UIKit sizes the sheet FROM this content —
+          a `flex: 1` wrapper would be measuring against a height that
+          doesn't exist yet. A native formSheet is moved by UIKit when the
+          keyboard appears, so it doesn't need one either. */}
+      <SheetContent style={{ paddingTop: 24, gap: 14 }} minBottomPadding={24}>
         <AddTravelerForm
           tripId={tripId}
           travelers={travelers}
           onDone={() => router.back()}
           onInviteSent={() => utils.sharing.listSentByMe.invalidate()}
         />
-      </View>
-    </>
+      </SheetContent>
+    </SheetView>
   );
 }

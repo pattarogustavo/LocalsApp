@@ -118,10 +118,17 @@ export default function NewTripScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     draft.getState().reset();
     // Leave `isCreating` true — it keeps the discard-confirmation hook from
-    // intercepting this programmatic back navigation as if the user were
+    // intercepting this programmatic navigation as if the user were
     // abandoning unsaved data, right after the trip was actually saved.
-    router.back();
-    router.push({ pathname: '/trip/[id]', params: { id: trip.id } });
+    //
+    // `dismissTo` closes this formSheet AND navigates in one step. A
+    // separate `router.back()` followed by `router.push()` raced the sheet's
+    // own dismiss animation: the trip screen could mount and be measured
+    // while the sheet was still on top (or still tearing down), which is
+    // what left a gray band cutting its content right after creating a
+    // trip — it disappeared the moment the screen remeasured itself (e.g.
+    // leaving and reopening the trip).
+    router.dismissTo({ pathname: '/trip/[id]', params: { id: trip.id } });
   };
 
   const ctaLabel = !startDate

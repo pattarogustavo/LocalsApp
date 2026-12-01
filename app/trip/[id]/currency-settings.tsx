@@ -9,7 +9,7 @@ import { CurrencyPicker } from '@/components/ui/currency-picker';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetContent, SheetTitle, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 /**
@@ -20,7 +20,6 @@ export default function CurrencySettingsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const t = useTranslation();
   const colors = useColors();
-  const bottomPad = useSheetBottomPadding();
   const styles = useMemoStyles(colors);
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const trip = useTripsStore((s) => s.trips.find((tr) => tr.id === tripId));
@@ -98,10 +97,9 @@ export default function CurrencySettingsScreen() {
   };
 
   return (
-    <>
-      <View style={[styles.sheet, { paddingBottom: bottomPad }]}>
-        <Text style={styles.title}>{t.tripSettings.title}</Text>
-
+    <SheetView>
+      <SheetTitle>{t.tripSettings.title}</SheetTitle>
+      <SheetContent>
         <Text style={styles.label}>{t.tripSettings.baseCurrency}</Text>
         <Text style={styles.hint}>{t.tripSettings.baseCurrencyHint}</Text>
         <View style={{ marginTop: 10, marginBottom: 20, alignItems: 'flex-start' }}>
@@ -120,15 +118,13 @@ export default function CurrencySettingsScreen() {
             <Text style={{ color: colors.textOnPrimary, fontWeight: '600', fontSize: 16 }}>{t.common.save}</Text>
           )}
         </TouchableOpacity>
-      </View>
-    </>
+      </SheetContent>
+    </SheetView>
   );
 }
 
 function useMemoStyles(colors: ThemeColorPalette) {
   return useMemo(() => StyleSheet.create({
-    sheet: { backgroundColor: colors.background, padding: 24 },
-    title: { fontSize: 22, fontFamily: 'serif', fontStyle: 'italic', color: colors.foreground, marginBottom: 20 },
     label: { fontSize: 12, fontWeight: '700', color: colors.foreground, letterSpacing: 0.5 },
     hint: { fontSize: 12, color: colors.muted, marginTop: 4 },
     confirmBtn: { borderRadius: 16, paddingVertical: 16, alignItems: 'center' },

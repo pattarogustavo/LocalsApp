@@ -7,7 +7,7 @@ import { useTripsStore } from '@/store/trips';
 import { trpc } from '@/lib/trpc';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 
 function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -28,7 +28,6 @@ export default function PlacePreviewScreen() {
     language?: string;
   }>();
   const colors = useColors();
-  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const canEdit = canEditParam === '1';
   const result = useMemo(() => JSON.parse(resultData), [resultData]);
@@ -63,9 +62,9 @@ export default function PlacePreviewScreen() {
   };
 
   return (
-    <>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} showsVerticalScrollIndicator={false}>
-        <View style={[styles.detailContent, { paddingBottom: bottomPad + 24 }]}>
+    <SheetView>
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.detailContent}>
           <Text style={styles.detailName}>{result.name}</Text>
           {result.rating ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, marginBottom: 12 }}>
@@ -101,19 +100,23 @@ export default function PlacePreviewScreen() {
               ) : null}
             </>
           )}
+        </View>
+      </ScrollView>
 
+      {canEdit ? (
+        <SheetFooter>
           <TouchableOpacity onPress={handleConfirm} style={styles.addActionBtn}>
             <Ionicons name="add" size={18} color={colors.textOnPrimary} />
             <Text style={styles.addActionText}>Adicionar à Viagem</Text>
           </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </>
+        </SheetFooter>
+      ) : null}
+    </SheetView>
   );
 }
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
-  detailContent: { paddingHorizontal: 20, paddingTop: 16 },
+  detailContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16 },
   detailName: { fontSize: 22, fontStyle: 'italic', fontWeight: '700', color: colors.foreground, lineHeight: 28 },
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
   detailRowLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, textTransform: 'uppercase' },

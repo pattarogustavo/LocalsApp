@@ -10,6 +10,17 @@
  *     <SheetFooter>…primary button…</SheetFooter>
  *   </SheetView>
  *
+ * A `fitToContents` sheet (sized by UIKit from its own content — see
+ * `utils/sheet-presentation.ts`) cannot host the `flex: 1` `SheetBody`/
+ * `SheetFooter` pair, since there is no fixed height for them to resolve
+ * against. It uses `SheetContent` instead, as a single plain body below
+ * `SheetTitle`, with any primary action as the content's last child:
+ *
+ *   <SheetView>
+ *     <SheetTitle>…</SheetTitle>
+ *     <SheetContent>…fields…[primary button]</SheetContent>
+ *   </SheetView>
+ *
  * Why this exists rather than each sheet hand-rolling it:
  *
  * 1. `SheetBody` always carries an explicit `flex: 1`. A bare
@@ -39,6 +50,9 @@ import { useColors } from '@/hooks/use-colors';
 /** Horizontal margin shared by the title, the fields and the footer button. */
 export const SHEET_GUTTER = 24;
 
+/** Fixed space below the grabber, before the title — same on every sheet. */
+const SHEET_TITLE_TOP_GAP = 24;
+
 export function SheetView({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   return <View style={[{ flex: 1, backgroundColor: colors.background }, style]}>{children}</View>;
@@ -46,8 +60,10 @@ export function SheetView({ children, style }: { children: React.ReactNode; styl
 
 export function SheetTitle({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   return (
     <Text
+      numberOfLines={2}
       style={[
         {
           fontSize: 22,
@@ -56,7 +72,12 @@ export function SheetTitle({ children, style }: { children: React.ReactNode; sty
           fontWeight: '600',
           color: colors.foreground,
           paddingHorizontal: SHEET_GUTTER,
-          paddingTop: 20,
+          // `insets.top` is 0 while the sheet sits at a partial detent and
+          // becomes the status-bar/notch height once it's expanded to its
+          // full-screen ([…, 1]) detent — without adding it here the title
+          // ends up drawn under the status bar, or jammed against the
+          // grabber, at that detent.
+          paddingTop: insets.top + SHEET_TITLE_TOP_GAP,
           paddingBottom: 16,
         },
         style,
@@ -131,4 +152,29 @@ export function SheetFooter({
 export function useSheetBottomPadding(minimum = 16): number {
   const insets = useSafeAreaInsets();
   return Math.max(insets.bottom, minimum);
+}
+
+/**
+ * Body for a `fitToContents` sheet, below `SheetTitle`. Unlike `SheetBody`
+ * this is a plain `View`, not a `ScrollView` with `flex: 1` — a
+ * `fitToContents` sheet is sized by UIKit FROM this content, so there is
+ * nothing for a `flex: 1`/scrolling box to resolve its own height against.
+ * Any primary action belongs as the last child here (there is no
+ * `SheetFooter` on this kind of sheet either, for the same reason).
+ */
+export function SheetContent({
+  children,
+  style,
+  minBottomPadding = 16,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  minBottomPadding?: number;
+}) {
+  const bottomPad = useSheetBottomPadding(minBottomPadding);
+  return (
+    <View style={[{ paddingHorizontal: SHEET_GUTTER, paddingBottom: bottomPad }, style]}>
+      {children}
+    </View>
+  );
 }

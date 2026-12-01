@@ -10,7 +10,7 @@ import { generateId } from '@/utils/trip-helpers';
 import { DocAttachField } from '@/components/ui/doc-attach-field';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetFooter, SheetView } from '@/components/ui/sheet-layout';
 
 // A secondary decorative accent (teal-green) used only for low-opacity icon/
 // background tints — matches places-screen.tsx's own constant.
@@ -66,7 +66,6 @@ export default function PlaceDetailScreen() {
     canEdit?: string;
   }>();
   const colors = useColors();
-  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const t = useTranslation();
   const canEdit = canEditParam === '1';
@@ -143,8 +142,8 @@ export default function PlaceDetailScreen() {
   };
 
   return (
-    <>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} showsVerticalScrollIndicator={false}>
+    <SheetView>
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
         {place.imageUrl ? (
           <Image source={{ uri: place.imageUrl }} style={styles.placePhoto} contentFit="cover" cachePolicy="memory-disk" transition={150} />
         ) : (
@@ -153,7 +152,7 @@ export default function PlaceDetailScreen() {
           </View>
         )}
 
-        <View style={[styles.detailContent, { paddingBottom: bottomPad + 24 }]}>
+        <View style={styles.detailContent}>
           <Text style={styles.detailName}>{place.name}</Text>
           <Text style={styles.detailCategory}>{getCategoryLabel(t, place.category)}</Text>
 
@@ -238,8 +237,12 @@ export default function PlaceDetailScreen() {
               <DocAttachField label="Adicionar documento" uri={null} onPick={handleAddAttachment} onRemove={() => {}} />
             </View>
           ) : null}
+        </View>
+      </ScrollView>
 
-          {canEdit && (isAdded ? (
+      {canEdit ? (
+        <SheetFooter>
+          {isAdded ? (
             <TouchableOpacity onPress={handleRemove} style={styles.removeActionBtn}>
               <Ionicons name="trash-outline" size={16} color={colors.error} />
               <Text style={styles.removeActionText}>Remover da Viagem</Text>
@@ -249,17 +252,17 @@ export default function PlaceDetailScreen() {
               <Ionicons name="add" size={18} color={colors.textOnPrimary} />
               <Text style={styles.addActionText}>Adicionar à Viagem</Text>
             </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-    </>
+          )}
+        </SheetFooter>
+      ) : null}
+    </SheetView>
   );
 }
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   placePhoto: { height: 180, marginHorizontal: 16, borderRadius: 16, marginTop: 12 },
   placePhotoPlaceholder: { height: 180, marginHorizontal: 16, borderRadius: 16, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
-  detailContent: { paddingHorizontal: 20, paddingTop: 16 },
+  detailContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16 },
   detailName: { fontSize: 22, fontStyle: 'italic', fontWeight: '700', color: colors.foreground, lineHeight: 28 },
   detailCategory: { fontSize: 13, color: colors.muted, marginTop: 2, marginBottom: 12 },
   detailDesc: { fontSize: 14, color: colors.muted, lineHeight: 20, marginBottom: 14 },

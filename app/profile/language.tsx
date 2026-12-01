@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetContent, SheetTitle, SheetView } from '@/components/ui/sheet-layout';
 
 function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -25,7 +25,6 @@ const LANGUAGES = [
 export default function LanguageScreen() {
   const t = useTranslation();
   const colors = useColors();
-  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   // Read the top-level `preferredLanguage` — the same field `useTranslation`
   // reads — not `user.preferredLanguage`: the latter only ever reflects the
@@ -36,9 +35,9 @@ export default function LanguageScreen() {
   const current = (preferredLanguage ?? 'pt').slice(0, 2);
 
   return (
-    <>
-      <View style={[styles.langSheet, { paddingBottom: bottomPad }]}>
-        <Text style={styles.langTitle}>{t.profile.languageTitle}</Text>
+    <SheetView>
+      <SheetTitle>{t.profile.languageTitle}</SheetTitle>
+      <SheetContent>
         <Text style={styles.langSubtitle}>{t.profile.languageSubtitle}</Text>
         {LANGUAGES.map((lang) => (
           <TouchableOpacity
@@ -51,14 +50,12 @@ export default function LanguageScreen() {
             {current === lang.code && <Ionicons name="checkmark-circle" size={18} color={colors.textAccent} />}
           </TouchableOpacity>
         ))}
-      </View>
-    </>
+      </SheetContent>
+    </SheetView>
   );
 }
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
-  langSheet: { backgroundColor: colors.surface, paddingHorizontal: 24, paddingTop: 20 },
-  langTitle: { fontSize: 18, fontWeight: '700', color: colors.foreground, marginBottom: 6 },
   langSubtitle: { fontSize: 13, color: colors.muted, marginBottom: 20 },
   langRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 12, borderRadius: 12, marginBottom: 4, gap: 12 },
   langRowActive: { backgroundColor: withAlpha(colors.primary, 0.10) },

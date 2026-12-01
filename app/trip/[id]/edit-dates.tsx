@@ -8,7 +8,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { toDateLocale } from '@/utils/date-locale';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetContent, SheetTitle, SheetView } from '@/components/ui/sheet-layout';
 import { useDiscardConfirmation } from '@/hooks/use-discard-confirmation';
 
 export default function EditDatesScreen() {
@@ -16,7 +16,6 @@ export default function EditDatesScreen() {
     tripId: string; currentDate: string; currentDuration: string;
   }>();
   const colors = useColors();
-  const bottomPad = useSheetBottomPadding();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const t = useTranslation();
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
@@ -59,10 +58,9 @@ export default function EditDatesScreen() {
   };
 
   return (
-    <>
-      <View style={[styles.editCard, { backgroundColor: colors.background, paddingBottom: bottomPad }]}>
-        <Text style={[styles.editCardTitle, { color: colors.foreground }]}>{t.tripEdit.datesTitle}</Text>
-
+    <SheetView>
+      <SheetTitle>{t.tripEdit.datesTitle}</SheetTitle>
+      <SheetContent>
         <Text style={{ fontSize: 11, color: colors.muted, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>{t.tripEdit.startDate}</Text>
         <View style={styles.datePickerRow}>
           <TouchableOpacity onPress={() => adjustDate(-1)} style={[styles.arrowBtn, { backgroundColor: colors.surface }]}>
@@ -105,14 +103,12 @@ export default function EditDatesScreen() {
             <Text style={styles.confirmBtnText}>{t.common.confirm}</Text>
           </TouchableOpacity>
         </View>
-      </View>
-    </>
+      </SheetContent>
+    </SheetView>
   );
 }
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
-  editCard: { padding: 24 },
-  editCardTitle: { fontSize: 18, fontStyle: 'italic', fontFamily: 'serif', fontWeight: '600', marginBottom: 20 },
   datePickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   arrowBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   dateCenter: { alignItems: 'center' },

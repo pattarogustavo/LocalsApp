@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { trpc } from '@/lib/trpc';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
-import { useSheetBottomPadding } from '@/components/ui/sheet-layout';
+import { SheetTitle, SheetView, useSheetBottomPadding } from '@/components/ui/sheet-layout';
 import type { Trip } from '@/types/voyage';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -52,14 +52,10 @@ export default function InvitesInboxScreen() {
   };
 
   return (
-    <>
-      <View style={[styles.container, { paddingBottom: bottomPad }]}>
-        <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: colors.foreground, flex: 1 }]}>
-            {t.sharing.inboxTitle}
-          </Text>
-        </View>
+    <SheetView>
+      <SheetTitle>{t.sharing.inboxTitle}</SheetTitle>
 
+      <View style={[styles.container, { paddingBottom: bottomPad }]}>
         {pendingInvitesQuery.isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
         ) : !pendingInvitesQuery.data || pendingInvitesQuery.data.length === 0 ? (
@@ -111,17 +107,12 @@ export default function InvitesInboxScreen() {
           />
         )}
       </View>
-    </>
+    </SheetView>
   );
 }
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, paddingTop: Platform.OS === 'android' ? 16 : 0 },
-  header: {
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
-  },
-  headerTitle: { fontSize: 17, fontWeight: '600' },
+  container: { flex: 1, backgroundColor: colors.background },
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingBottom: 80 },
   emptyText: { fontSize: 15, color: colors.muted, textAlign: 'center', paddingHorizontal: 32 },
   resultName: { fontSize: 16, fontWeight: '600', color: colors.foreground, marginBottom: 3 },
