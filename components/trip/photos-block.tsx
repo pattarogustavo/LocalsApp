@@ -450,7 +450,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
     fontSize: 13,
   },
   // Caption modal — a real bottom sheet (not a fixed-dark overlay), so it
-  // follows the same adaptive bottom-sheet pattern as the other blocks here.
+  // follows the same adaptive sheet pattern as create-trip-sheet.tsx.
   captionModalOverlay: {
     flex: 1,
     backgroundColor: colors.overlayModal,
