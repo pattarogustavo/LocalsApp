@@ -5,8 +5,6 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from '@/hooks/use-translation';
-import { useAuthStore } from '@/store/auth';
-import { toDateLocale } from '@/utils/date-locale';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 
@@ -22,6 +20,10 @@ interface DateTimePickerFieldProps {
   minimumDate?: Date;
   hint?: string;
 }
+
+const LOCALE_MAP: Record<string, string> = {
+  pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT',
+};
 
 function formatDisplay(date: Date | null, locale: string): string {
   if (!date) return '';
@@ -44,10 +46,8 @@ export function DateTimePickerField({
   const t = useTranslation();
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // Derived from the language the user actually picked. This used to be
-  // inferred by string-matching `t.common.today`, which only recognised
-  // pt/en/es and silently formatted fr/de/it dates as pt-BR.
-  const locale = toDateLocale(useAuthStore((s) => s.preferredLanguage));
+  const lang = t.common.today === 'Hoje' ? 'pt' : t.common.today === 'Today' ? 'en' : t.common.today === 'Hoy' ? 'es' : 'pt';
+  const locale = LOCALE_MAP[lang] || 'pt-BR';
 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);

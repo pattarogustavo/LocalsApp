@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
-import { Platform } from "react-native";
+import { Platform, KeyboardAvoidingView } from "react-native";
 import "@/lib/_core/nativewind-pressable";
 import { ThemeProvider } from "@/lib/theme-provider";
 import * as Notifications from "expo-notifications";
@@ -22,7 +22,6 @@ import { registerForPushAsync } from "@/lib/push";
 import { TranslatingIndicator } from "@/components/translating-indicator";
 import { configureRevenueCat, loginRevenueCat } from "@/config/revenuecat";
 import { CrashDebugBoundary } from "@/components/crash-debug-boundary";
-import { staticSheetOptions } from "@/utils/sheet-presentation";
 
 // Keep the native splash screen visible until we explicitly hide it below,
 // so the app never flashes to a blank screen while auth initializes.
@@ -304,17 +303,11 @@ export default function RootLayout() {
   const content = (
     <CrashDebugBoundary>
     <GestureHandlerRootView style={{ flex: 1 }}>
-      {/* NOTE: there is deliberately no KeyboardAvoidingView around the
-          navigator. Wrapping the whole <Stack> in one made EVERY keyboard
-          event resize the entire app, and a keyboard that is dismissed
-          together with the view that owns it (an RN <Modal>, or a native
-          formSheet screen) does not reliably emit `keyboardWillHide` — the
-          stale frame left behind froze the root at the keyboard's
-          mid-animation height, which clipped every screen underneath (the
-          grey band that cut the day-by-day itinerary card in half) until the
-          app was restarted. Keyboard avoidance belongs to the individual
-          screens that have text inputs (auth/*, choose-username,
-          add-traveler, …); native formSheets already get it from UIKit. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}
+      >
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
           <AuthGuard />
@@ -329,30 +322,6 @@ export default function RootLayout() {
             <Stack.Screen name="paywall" />
             <Stack.Screen name="welcome-offer" options={{ animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="example-itinerary" options={{ presentation: 'modal' }} />
-
-            {/* Native iOS form sheets — presentation/detents MUST be static
-                here (push-time resolution), not set dynamically from inside
-                the pushed route. See utils/sheet-presentation.ts. */}
-            <Stack.Screen name="new-trip" options={staticSheetOptions([0.85, 1])} />
-            <Stack.Screen name="invites-inbox" options={staticSheetOptions([0.6, 1])} />
-            <Stack.Screen name="profile/language" options={staticSheetOptions('fitToContents')} />
-            <Stack.Screen name="profile/change-password" options={staticSheetOptions([0.7, 1])} />
-            <Stack.Screen name="profile/edit-profile" options={staticSheetOptions([0.8, 1])} />
-            {/* A definite fraction, not 'fitToContents': this sheet now has a
-                flex:1 body with a pinned footer, which needs a height to
-                resolve against. */}
-            <Stack.Screen name="profile/change-email" options={staticSheetOptions([0.55, 1])} />
-            <Stack.Screen name="trip/[id]/place-detail" options={staticSheetOptions([0.6, 1])} />
-            <Stack.Screen name="trip/[id]/place-preview" options={staticSheetOptions([0.6, 1])} />
-            <Stack.Screen name="trip/[id]/edit-dates" options={staticSheetOptions('fitToContents')} />
-            <Stack.Screen name="trip/[id]/edit-destinations" options={staticSheetOptions([0.7, 1])} />
-            <Stack.Screen name="trip/[id]/currency-settings" options={staticSheetOptions('fitToContents')} />
-            <Stack.Screen name="trip/[id]/add-document" options={staticSheetOptions([0.8, 1])} />
-            <Stack.Screen name="trip/[id]/add-accommodation" options={staticSheetOptions([0.8, 1])} />
-            <Stack.Screen name="trip/[id]/new-expense" options={staticSheetOptions([0.85, 1])} />
-            <Stack.Screen name="trip/[id]/add-traveler" options={staticSheetOptions('fitToContents')} />
-            <Stack.Screen name="trip/[id]/photo-caption" options={staticSheetOptions('fitToContents')} />
-            <Stack.Screen name="trip/[id]/add-transport" options={staticSheetOptions([0.85, 1])} />
           </Stack>
           <StatusBar style="light" />
           <TranslatingIndicator />
@@ -369,6 +338,7 @@ export default function RootLayout() {
           )}
         </QueryClientProvider>
       </trpc.Provider>
+      </KeyboardAvoidingView>
     </GestureHandlerRootView>
     </CrashDebugBoundary>
   );

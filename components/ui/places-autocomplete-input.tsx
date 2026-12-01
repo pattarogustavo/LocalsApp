@@ -10,7 +10,6 @@ import {
   Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { trpc } from '@/lib/trpc';
 import { useColors } from '@/hooks/use-colors';
 import { useTranslation } from '@/hooks/use-translation';
@@ -70,12 +69,6 @@ export function PlacesAutocompleteInput({
 }: PlacesAutocompleteInputProps) {
   const colors = useColors();
   const t = useTranslation();
-  // This <Modal> uses the DEFAULT presentation (full screen) — the
-  // `presentationStyle="pageSheet"` it used to have was dropped because a
-  // UIKit sheet presented over a native formSheet is fragile. A full-screen
-  // modal gets NO safe-area inset of its own, so without this its header sat
-  // underneath the clock and the status bar and "Cancelar" was unreachable.
-  const insets = useSafeAreaInsets();
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const defaultPlaceholder = placeholder || t.common.search + '...';
   const [modalVisible, setModalVisible] = useState(false);
@@ -97,14 +90,10 @@ export function PlacesAutocompleteInput({
   }, []);
 
   const handleSelect = useCallback((place: PlaceResult) => {
-    // Close first, apply the selection on the next tick — calling onSelect
-    // synchronously here can race with this Modal's own dismiss when it's
-    // nested inside a native formSheet screen, and the parent re-render can
-    // land mid-dismiss and get dropped visually.
     setModalVisible(false);
     setQuery('');
     setDebouncedQuery('');
-    setTimeout(() => onSelect(place), 50);
+    onSelect(place);
   }, [onSelect]);
 
   const handleClose = () => {
@@ -146,18 +135,10 @@ export function PlacesAutocompleteInput({
       <Modal
         visible={modalVisible}
         animationType="slide"
+        presentationStyle="pageSheet"
         onRequestClose={handleClose}
       >
-        <View
-          style={[
-            styles.modal,
-            {
-              backgroundColor: colors.background,
-              paddingTop: insets.top,
-              paddingBottom: insets.bottom,
-            },
-          ]}
-        >
+        <View style={[styles.modal, { backgroundColor: colors.background }]}>
           {/* Header */}
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
             <Pressable onPress={handleClose} style={styles.cancelBtn}>
