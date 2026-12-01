@@ -13,6 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Swipeable } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import type { Trip } from '@/types/voyage';
 import { getTripBadge, getTripName, formatDate } from '@/utils/trip-helpers';
@@ -34,6 +35,13 @@ export const CARD_HEIGHT = Math.round(CARD_WIDTH / 1.586); // ~200px on 375px sc
 
 // How much of each card sticks out above the one in front of it
 const PEEK_HEIGHT = 64;
+
+// Apple Wallet "fan out" on overscroll: how much extra each card is pushed
+// down per point of pull-past-the-top, scaled by its position in the stack
+// (card 1 barely moves, each one after it a bit more), and the cap on that
+// push so a very long pull doesn't fan the cards out absurdly far.
+const WALLET_SPREAD_FACTOR = 0.12;
+const WALLET_SPREAD_MAX = 48;
 
 const DESTINATION_IMAGES: Record<string, string> = {
   paris: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800',
@@ -203,6 +211,14 @@ interface TripCardStackedProps {
   onPressTrip: (trip: Trip) => void;
   sharedTripIds?: Set<string>;
   onHideShared?: (trip: Trip) => void;
+  /**
+   * How far (in points) the enclosing scroll view is currently pulled past
+   * its top — 0 while scrolling normally, > 0 only during overscroll at the
+   * very top. When provided, the stack fans out proportionally to it (see
+   * StackedCardRow). Omit it for a stack that should never fan out (e.g. the
+   * "past trips" list, which never sits at the top of the scroll content).
+   */
+  overscroll?: SharedValue<number>;
 }
 
 /**
@@ -213,7 +229,7 @@ interface TripCardStackedProps {
  * - Tapping any card opens it directly — no deck reorganization.
  * - Container height = (n-1) * PEEK_HEIGHT + CARD_HEIGHT.
  */
-export function TripCardStacked({ trips, onPressTrip, sharedTripIds, onHideShared }: TripCardStackedProps) {
+export function TripCardStacked({ trips, onPressTrip, sharedTripIds, onHideShared, overscroll }: TripCardStackedProps) {
   if (trips.length === 0) return null;
   if (trips.length === 1) {
     return (
@@ -241,6 +257,8 @@ export function TripCardStacked({ trips, onPressTrip, sharedTripIds, onHideShare
             trip={trip}
             topOffset={idx * PEEK_HEIGHT}
             zIndex={idx}
+            spreadIndex={idx}
+            overscroll={overscroll}
             onPress={() => onPressTrip(trip)}
             isShared={sharedTripIds?.has(trip.id)}
             onHideShared={onHideShared}
@@ -257,6 +275,8 @@ function StackedCardRow({
   trip,
   topOffset,
   zIndex,
+  spreadIndex,
+  overscroll,
   onPress,
   isShared,
   onHideShared,
@@ -264,6 +284,9 @@ function StackedCardRow({
   trip: Trip;
   topOffset: number;
   zIndex: number;
+  /** This card's position in the stack (0-based) — how much it fans out scales with it. */
+  spreadIndex: number;
+  overscroll?: SharedValue<number>;
   onPress: () => void;
   isShared?: boolean;
   onHideShared?: (trip: Trip) => void;
@@ -271,6 +294,20 @@ function StackedCardRow({
   const t = useTranslation();
   const deleteTrip = useTripsStore((s) => s.deleteTrip);
   const swipeableRef = useRef<Swipeable>(null);
+
+  // Apple Wallet fan-out: derived straight from the scroll view's own
+  // overscroll amount every frame on the UI thread, so it tracks the native
+  // rubber-band 1:1 while pulling AND rides the same native spring-back
+  // when released — there's no separate animation to keep in sync with it.
+  // `(spreadIndex + 1)` so even the first card drifts a little, each one
+  // after it a bit more, same as Wallet; capped so a long pull can't fan
+  // the cards out indefinitely.
+  const spreadStyle = useAnimatedStyle(() => {
+    'worklet';
+    if (!overscroll) return { transform: [{ translateY: 0 }] };
+    const shift = Math.min(WALLET_SPREAD_MAX, overscroll.value * (spreadIndex + 1) * WALLET_SPREAD_FACTOR);
+    return { transform: [{ translateY: shift }] };
+  });
   const imageUrl = getImageForTrip(trip);
   const name = getTripName(trip);
   const badge = getTripBadge(trip);
@@ -295,15 +332,18 @@ function StackedCardRow({
   );
 
   return (
-    <View
-      style={{
-        position: 'absolute',
-        top: topOffset,
-        left: 0,
-        right: 0,
-        zIndex,
-        height: CARD_HEIGHT,
-      }}
+    <Animated.View
+      style={[
+        {
+          position: 'absolute',
+          top: topOffset,
+          left: 0,
+          right: 0,
+          zIndex,
+          height: CARD_HEIGHT,
+        },
+        spreadStyle,
+      ]}
     >
       <Swipeable
         ref={swipeableRef}
@@ -358,7 +398,7 @@ function StackedCardRow({
           </ImageBackground>
         </TouchableOpacity>
       </Swipeable>
-    </View>
+    </Animated.View>
   );
 }
 

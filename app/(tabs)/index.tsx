@@ -2,7 +2,6 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
-  ScrollView,
   TouchableOpacity,
   FlatList,
   Dimensions,
@@ -16,6 +15,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -60,6 +60,16 @@ export default function HomeScreen() {
   const t = useTranslation();
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  // Drives the Apple Wallet "fan out" on the upcoming-trips stack (see
+  // TripCardStacked / StackedCardRow in components/trip-card.tsx) — updated
+  // on the UI thread by the scroll handler below, 0 while scrolling normally
+  // and > 0 only during overscroll at the very top.
+  const overscroll = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    const y = event.contentOffset.y;
+    overscroll.value = y < 0 ? -y : 0;
+  });
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
@@ -199,84 +209,97 @@ export default function HomeScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Status bar background - extends bg color behind iPhone status bar */}
       <View style={{ height: insets.top, backgroundColor: colors.background }} />
-      <ScrollView
+
+      {/* Fixed header — stays in place while the trip list below is pulled
+          to refresh; only the cards (and whatever follows them) scroll. */}
+      <View
+        className="flex-row items-center justify-between px-6"
+        style={{ paddingTop: 12, paddingBottom: 16, backgroundColor: colors.background }}
+      >
+        <View>
+          <Wordmark size={16} color={colors.foreground} />
+        </View>
+        <View className="flex-row gap-2">
+          <TouchableOpacity
+            onPress={() => setShowCreate(true)}
+            className="w-10 h-10 rounded-full bg-primary items-center justify-center"
+          >
+            <Ionicons name="add" size={20} color={colors.textOnPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => { setShowSearch(true); setSearchQuery(''); }}
+            className="w-10 h-10 rounded-full bg-primary items-center justify-center"
+          >
+            <Ionicons name="search" size={18} color={colors.textOnPrimary} />
+          </TouchableOpacity>
+          {!!user && (
+            <TouchableOpacity
+              onPress={() => setShowInbox(true)}
+              className="w-10 h-10 rounded-full bg-primary items-center justify-center"
+              style={{ position: 'relative' }}
+            >
+              <Ionicons name="mail-outline" size={18} color={colors.textOnPrimary} />
+              {pendingCount > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -2,
+                    minWidth: 16,
+                    height: 16,
+                    borderRadius: 8,
+                    backgroundColor: colors.error,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 3,
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>
+                    {pendingCount > 9 ? '9+' : pendingCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => router.push('/profile' as any)}
+            className="w-10 h-10 rounded-full bg-primary items-center justify-center"
+          >
+            <Ionicons name="person-outline" size={18} color={colors.textOnPrimary} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* "UPCOMING" label — also fixed, same reason as the header above.
+          Only shown when there are upcoming trips, exactly as before. */}
+      {upcomingTrips.length > 0 && (
+        <Text
+          className="text-muted text-[14px] tracking-widest font-semibold uppercase px-6 mb-3"
+          style={{ backgroundColor: colors.background }}
+        >
+          {t.home.upcoming}
+        </Text>
+      )}
+
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
         keyboardShouldPersistTaps="handled"
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.foreground} />
         }
       >
-        {/* Header */}
-        <View
-          className="flex-row items-center justify-between px-6"
-          style={{ paddingTop: 12, paddingBottom: 16 }}
-        >
-          <View>
-            <Wordmark size={16} color={colors.foreground} />
-          </View>
-          <View className="flex-row gap-2">
-            <TouchableOpacity
-              onPress={() => setShowCreate(true)}
-              className="w-10 h-10 rounded-full bg-primary items-center justify-center"
-            >
-              <Ionicons name="add" size={20} color={colors.textOnPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => { setShowSearch(true); setSearchQuery(''); }}
-              className="w-10 h-10 rounded-full bg-primary items-center justify-center"
-            >
-              <Ionicons name="search" size={18} color={colors.textOnPrimary} />
-            </TouchableOpacity>
-            {!!user && (
-              <TouchableOpacity
-                onPress={() => setShowInbox(true)}
-                className="w-10 h-10 rounded-full bg-primary items-center justify-center"
-                style={{ position: 'relative' }}
-              >
-                <Ionicons name="mail-outline" size={18} color={colors.textOnPrimary} />
-                {pendingCount > 0 && (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: -2,
-                      right: -2,
-                      minWidth: 16,
-                      height: 16,
-                      borderRadius: 8,
-                      backgroundColor: colors.error,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      paddingHorizontal: 3,
-                    }}
-                  >
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>
-                      {pendingCount > 9 ? '9+' : pendingCount}
-                    </Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              onPress={() => router.push('/profile' as any)}
-              className="w-10 h-10 rounded-full bg-primary items-center justify-center"
-            >
-              <Ionicons name="person-outline" size={18} color={colors.textOnPrimary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
         {/* Por Vir section */}
         {upcomingTrips.length > 0 ? (
           <View className="mb-6">
-            <Text className="text-muted text-[14px] tracking-widest font-semibold uppercase px-6 mb-3">
-              {t.home.upcoming}
-            </Text>
             <TripCardStacked
               trips={upcomingTrips}
               onPressTrip={handleTripPress}
               sharedTripIds={sharedTripIds}
               onHideShared={handleHideSharedTripByTripId}
+              overscroll={overscroll}
             />
           </View>
         ) : (
@@ -384,7 +407,7 @@ export default function HomeScreen() {
             />
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Create Trip Sheet */}
       <CreateTripSheet
