@@ -7,6 +7,7 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -270,7 +271,9 @@ function PlaceDetailModal({
                     activeOpacity={0.7}
                     onPress={() => {
                       if (att.url) {
-                        Linking.openURL(att.url).catch(() =>
+                        WebBrowser.openBrowserAsync(att.url, {
+                          presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+                        }).catch(() =>
                           Alert.alert(t.common.error, t.documentsExtra.openError)
                         );
                       }

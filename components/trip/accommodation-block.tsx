@@ -10,10 +10,10 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Linking,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { useTripsStore } from '@/store/trips';
@@ -396,7 +396,9 @@ export function AccommodationBlock({ trip, permissions }: AccommodationBlockProp
                             style={styles.docBadge}
                             activeOpacity={0.7}
                             onPress={() => {
-                              Linking.openURL(acc.confirmationDocUri!).catch(() =>
+                              WebBrowser.openBrowserAsync(acc.confirmationDocUri!, {
+                                presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+                              }).catch(() =>
                                 Alert.alert(t.common.error, t.documentsExtra.openError)
                               );
                             }}

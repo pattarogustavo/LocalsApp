@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import { ScalePressable } from '@/components/ui/scale-pressable';
 import { useTripsStore } from '@/store/trips';
 import { useShallow } from 'zustand/react/shallow';
@@ -399,7 +400,9 @@ function GenericCard({ transport, onRemove, canEdit }: { transport: Transport; o
         <TouchableOpacity
           style={styles.boardingPassBtn}
           activeOpacity={0.7}
-          onPress={() => Linking.openURL(transport.trainBusFerry!.ticketDocUri!).catch(() =>
+          onPress={() => WebBrowser.openBrowserAsync(transport.trainBusFerry!.ticketDocUri!, {
+            presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+          }).catch(() =>
             Alert.alert(t.common.error, t.transport.docOpenError)
           )}
         >

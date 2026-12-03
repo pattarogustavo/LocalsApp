@@ -8,6 +8,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Swipeable } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import { ScalePressable } from '@/components/ui/scale-pressable';
 import { useTripsStore } from '@/store/trips';
@@ -407,7 +408,9 @@ function StopItem({
                     <TouchableOpacity
                       key={att.id}
                       style={styles.stopAttachChip}
-                      onPress={() => att.url ? Linking.openURL(att.url) : null}
+                      onPress={() => att.url ? WebBrowser.openBrowserAsync(att.url, {
+                        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+                      }) : null}
                     >
                       <Ionicons
                         name={att.type === 'pdf' ? 'document-text-outline' : 'image-outline'}

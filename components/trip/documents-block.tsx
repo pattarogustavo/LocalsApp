@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, ScrollView, Linking, Alert, Image, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform, ScrollView, Alert, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -162,7 +163,9 @@ export function DocumentsBlock({ tripId, documents, permissions }: DocumentsBloc
 
   const handleOpenDoc = (doc: Document) => {
     if (doc.url) {
-      Linking.openURL(doc.url).catch(() =>
+      WebBrowser.openBrowserAsync(doc.url, {
+        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+      }).catch(() =>
         Alert.alert(t.common.error, t.documentsExtra.openError)
       );
     } else {
