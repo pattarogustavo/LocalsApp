@@ -263,6 +263,7 @@ function StopItem({
   isLast,
   nextStop,
   cityTransportMode,
+  routesSettled = true,
   destinationContext,
   onDelete,
   onTimeChange,
@@ -275,6 +276,7 @@ function StopItem({
   isLast: boolean;
   nextStop?: StopLike | null;
   cityTransportMode?: string;
+  routesSettled?: boolean;
   destinationContext?: string;
   onDelete?: () => void;
   onTimeChange?: (t: string) => void;
@@ -516,9 +518,12 @@ function StopItem({
       </Modal>
 
       {/* Transit connector to next stop — the Maps link is always available
-          (built locally, falling back to name+city when unresolved yet);
-          the duration shows a neutral placeholder until route enrichment
-          fills it in the background. */}
+          (built locally, falling back to name+city when unresolved yet).
+          The duration shows a spinner only while route enrichment is still
+          actively trying (routesSettled === false); once that pass settles
+          (success, failure, or its own 10s timeout) an unresolved leg falls
+          back to icon-only — never an infinite spinner — but the pill stays
+          tappable either way. */}
       {!isLast && nextStop ? (
         <View style={styles.gmTransitRow}>
           <TouchableOpacity
@@ -535,9 +540,9 @@ function StopItem({
             </View>
             {stop.travelTimeToNext ? (
               <Text style={styles.gmTransitText}>{stop.travelTimeToNext}</Text>
-            ) : (
+            ) : !routesSettled ? (
               <ActivityIndicator size="small" color={colors.muted} />
-            )}
+            ) : null}
             <Ionicons name="chevron-forward" size={12} color={colors.muted} style={{ opacity: 0.6 }} />
           </TouchableOpacity>
         </View>
@@ -674,18 +679,19 @@ function StopItem({
 
 // Map CityTransportMode to Google Directions travel mode
 function toDirectionsMode(mode?: string): 'driving' | 'walking' | 'transit' | 'bicycling' {
-  if (mode === 'walk') return 'walking';
-  if (mode === 'bike') return 'bicycling';
-  if (mode === 'public') return 'transit';
-  return 'driving';
+  if (mode === 'walk' || mode === 'walking') return 'walking';
+  if (mode === 'bike' || mode === 'bicycling') return 'bicycling';
+  if (mode === 'car' || mode === 'driving') return 'driving';
+  // Trip's own transport mode, defaulting to public transit when unset.
+  return 'transit';
 }
 
 // Map travel mode to display icon
 function travelModeIcon(mode?: string): string {
   if (mode === 'walking' || mode === 'walk') return 'walk-outline';
   if (mode === 'bicycling' || mode === 'bike') return 'bicycle-outline';
-  if (mode === 'transit' || mode === 'public') return 'bus-outline';
-  return 'car-outline';
+  if (mode === 'car' || mode === 'driving') return 'car-outline';
+  return 'bus-outline';
 }
 
 function DayView({
@@ -695,6 +701,7 @@ function DayView({
   totalDays,
   allDays,
   cityTransportMode,
+  routesSettled,
   accommodations,
   startDate,
   places,
@@ -706,6 +713,7 @@ function DayView({
   totalDays: number;
   allDays: DayItinerary[];
   cityTransportMode?: string;
+  routesSettled?: boolean;
   accommodations?: Accommodation[];
   startDate: string;
   places?: Place[];
@@ -892,6 +900,7 @@ function DayView({
           isLast={rawStops.length === 0}
           nextStop={rawStops[0] ?? null}
           cityTransportMode={cityTransportMode}
+          routesSettled={routesSettled}
           destinationContext={day?.destination}
           animIndex={0}
           linkedPlace={places?.find((p) => (p.category as string) === 'hotel') ?? null}
@@ -911,6 +920,7 @@ function DayView({
             nextStop={nextS}
             destinationContext={day?.destination}
             cityTransportMode={cityTransportMode}
+            routesSettled={routesSettled}
             onDelete={s.id && permissions.canEdit ? () => handleDeleteStop(s) : undefined}
             onTimeChange={s.id && permissions.canEdit ? (t) => handleTimeChange(s, t) : undefined}
             onMove={s.id && permissions.canEdit ? () => { setStopToMove(s); setMoveMode('position'); setShowMoveModal(true); } : undefined}
@@ -1337,8 +1347,17 @@ export function ItineraryBlock({ trip, onGoToPlaces, cityTransportMode, permissi
   // of place resolution (it doesn't need lat/lng — see resolveRoutesInBackground)
   // and must not be blocked by, or block, that other background pass.
   const resolvingRouteTokensRef = useRef<Set<number>>(new Set());
+  // routesSettled: false while a route-enrichment pass is in flight, true once
+  // it finishes (success, failure, or the 10s safety timeout below) — lets the
+  // transit pill stop spinning and fall back to icon-only instead of spinning
+  // forever when the API/paywall silently returns nothing for a leg.
+  const [routesSettled, setRoutesSettled] = useState(true);
+  const routesSettledTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    return () => { isMountedRef.current = false; };
+    return () => {
+      isMountedRef.current = false;
+      if (routesSettledTimeoutRef.current) clearTimeout(routesSettledTimeoutRef.current);
+    };
   }, []);
 
   /**
@@ -1472,9 +1491,16 @@ export function ItineraryBlock({ trip, onGoToPlaces, cityTransportMode, permissi
     if (resolvingRouteTokensRef.current.has(generationToken)) return;
     const mode = toDirectionsMode(cityTransportMode || trip.cityTransportMode);
     const legs = buildConsecutiveLegs(days, mode);
-    if (legs.length === 0) return;
+    if (legs.length === 0) { setRoutesSettled(true); return; }
 
     resolvingRouteTokensRef.current.add(generationToken);
+    setRoutesSettled(false);
+    if (routesSettledTimeoutRef.current) clearTimeout(routesSettledTimeoutRef.current);
+    // Safety net: never let the transit pill spin forever — after 10s, treat
+    // whatever's still unresolved as failed (icon-only, still tappable).
+    routesSettledTimeoutRef.current = setTimeout(() => {
+      if (isMountedRef.current) setRoutesSettled(true);
+    }, 10000);
     const startedAt = Date.now();
     let resolvedCount = 0;
     let errorCount = 0;
@@ -1513,11 +1539,29 @@ export function ItineraryBlock({ trip, onGoToPlaces, cityTransportMode, permissi
       await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, worker));
     } finally {
       resolvingRouteTokensRef.current.delete(generationToken);
+      if (routesSettledTimeoutRef.current) {
+        clearTimeout(routesSettledTimeoutRef.current);
+        routesSettledTimeoutRef.current = null;
+      }
+      if (isMountedRef.current) setRoutesSettled(true);
       // Lightweight telemetry for route enrichment, separate from
       // itinerary-generation latency.
       console.info(`[itinerary] route enrichment: ${resolvedCount}/${legs.length} legs resolved in ${Date.now() - startedAt}ms (${errorCount} batch errors)`);
     }
   }, [batchRouteMutation, cityTransportMode, trip.cityTransportMode, trip.id, preferredLanguage, updateItineraryStop]);
+
+  // Also retry route enrichment when an already-generated itinerary is
+  // simply opened (not just right after a fresh generation) — otherwise a
+  // leg that failed to resolve in a past session (API hiccup, paywall, …)
+  // would stay stuck forever with nothing left to ever retry it.
+  // buildConsecutiveLegs skips legs already resolved for the current mode,
+  // so this is a cheap no-op once everything's filled in.
+  useEffect(() => {
+    if (hasItinerary && trip.itinerary) {
+      resolveRoutesInBackground(generationTokenRef.current, trip.itinerary);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip.id, hasItinerary]);
 
   const handleGenerateFromScratch = async () => {
     setShowProfileModal(false);
@@ -1786,6 +1830,7 @@ export function ItineraryBlock({ trip, onGoToPlaces, cityTransportMode, permissi
           allDays={trip.itinerary}
           startDate={trip.startDate}
           cityTransportMode={cityTransportMode || trip.cityTransportMode}
+          routesSettled={routesSettled}
           accommodations={trip.accommodations}
           places={trip.places}
           permissions={permissions}
