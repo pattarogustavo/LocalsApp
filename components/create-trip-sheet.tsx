@@ -34,12 +34,6 @@ interface CreateTripSheetProps {
   onCreated?: (trip: Trip) => void;
 }
 
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-function formatDateDisplay(date: Date): string {
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-}
-
 export function CreateTripSheet({ visible, onClose, onCreated }: CreateTripSheetProps) {
   const insets = useSafeAreaInsets();
   const colors = useColors();

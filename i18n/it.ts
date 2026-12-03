@@ -35,6 +35,8 @@ export const it: Translations = {
     today: 'Oggi',
     tomorrow: 'Domani',
     inDays: 'tra {n} giorni',
+    daysAgo: '{n} giorni fa',
+    added: 'Aggiunto',
     manage: 'Gestisci',
     nextTransport: 'PROSSIMO TRASPORTO',
     selectDate: 'Seleziona data',
@@ -197,6 +199,7 @@ export const it: Translations = {
   trip: {
     tabs: {
       overview: 'Generale',
+      info: 'Info',
       itinerary: 'Itinerario',
       places: 'Luoghi',
       expenses: 'Spese',
@@ -376,6 +379,12 @@ export const it: Translations = {
     errorMessage: 'Controlla la tua connessione e riprova.',
     retry: 'Riprova',
     showMore: 'Mostra altro',
+    suggestionsSubtitle: 'Suggerimenti per ogni destinazione',
+    myTripSection: 'IL MIO VIAGGIO',
+    attachedDocuments: 'DOCUMENTI ALLEGATI',
+    removeFromTrip: 'Rimuovi dal Viaggio',
+    addToTrip: 'Aggiungi al Viaggio',
+    loadingDetails: 'Caricamento dettagli...',
     categories: {
       all: 'Tutti',
       restaurant: 'Ristoranti',
@@ -415,6 +424,7 @@ export const it: Translations = {
       price: 'Prezzo',
       category: 'Categoria',
       description: 'Descrizione',
+      maps: 'Maps',
     },
   },
 
@@ -655,6 +665,11 @@ export const it: Translations = {
     night: 'notte',
     addTitle: 'Alloggio a',
     type: 'Tipo',
+    types: {
+      hotel: 'Hotel',
+      house: 'Casa / Appartamento',
+      other: 'Altro',
+    },
     hotelName: "Nome dell'hotel",
     hotelSearchPlaceholder: "Cerca hotel...",
     localName: 'Nome del luogo',
@@ -664,6 +679,7 @@ export const it: Translations = {
     fetchingAddress: "Recupero dell'indirizzo...",
     save: "Salva alloggio",
     confirmationAttached: 'Conferma allegata',
+    bookingRef: 'Prenotazione',
   },
 
   documentsExtra: {

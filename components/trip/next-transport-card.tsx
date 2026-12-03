@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Transport, Destination } from '@/types/voyage';
 import { useTranslation } from '@/hooks/use-translation';
+import { useAuthStore } from '@/store/auth';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 
@@ -42,11 +43,21 @@ function formatTime(iso: string): string {
   return iso;
 }
 
-function formatDate(iso: string): string {
+const MONTHS_LOWERCASE: Record<string, string[]> = {
+  pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+  en: ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'],
+  es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+  fr: ['jan', 'fév', 'mar', 'avr', 'mai', 'jun', 'jul', 'aoû', 'sep', 'oct', 'nov', 'déc'],
+  de: ['jan', 'feb', 'mär', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'],
+  it: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+};
+
+function formatDate(iso: string, lang?: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   const day = String(d.getDate()).padStart(2, '0');
-  const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const code = lang?.slice(0, 2).toLowerCase();
+  const months = (code && MONTHS_LOWERCASE[code]) || MONTHS_LOWERCASE.pt;
   return `${day} ${months[d.getMonth()]}`;
 }
 
@@ -123,6 +134,7 @@ interface Props {
 
 export function NextTransportCard({ transports, destinations, startDate, onPress }: Props) {
   const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const STATUS_COLORS = useMemo(() => getStatusColors(colors), [colors]);
@@ -214,7 +226,7 @@ export function NextTransportCard({ transports, destinations, startDate, onPress
             <Text style={styles.timeText}>{formatTime(f.departureTime)}</Text>
           ) : null}
           {f?.departureTime ? (
-            <Text style={styles.dateText}>{formatDate(f.departureTime)}</Text>
+            <Text style={styles.dateText}>{formatDate(f.departureTime, preferredLanguage)}</Text>
           ) : null}
         </View>
 
@@ -242,7 +254,7 @@ export function NextTransportCard({ transports, destinations, startDate, onPress
             <Text style={styles.timeText}>{formatTime(f.arrivalTime)}</Text>
           ) : null}
           {f?.arrivalTime ? (
-            <Text style={styles.dateText}>{formatDate(f.arrivalTime)}</Text>
+            <Text style={styles.dateText}>{formatDate(f.arrivalTime, preferredLanguage)}</Text>
           ) : null}
         </View>
       </View>

@@ -398,7 +398,7 @@ export default function HomeScreen() {
                       style={{ flex: 1, borderRadius: 16, justifyContent: 'flex-end', padding: 12 }}
                     >
                       <Text style={{ color: colors.textOnPrimary, fontSize: 13, fontWeight: '600' }} numberOfLines={2}>
-                        {getTripName(item)}
+                        {getTripName(item, t)}
                       </Text>
                     </LinearGradient>
                   </ImageBackground>

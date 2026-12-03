@@ -424,7 +424,7 @@ function StopItem({
                 {name ? (
                   <TouchableOpacity onPress={openMaps} style={styles.stopActionBtn}>
                     <Ionicons name="map-outline" size={13} color={colors.textAccent} />
-                    <Text style={styles.stopActionText}>Maps</Text>
+                    <Text style={styles.stopActionText}>{t.places.details.maps}</Text>
                   </TouchableOpacity>
                 ) : null}
                 {/* Website — from stop or linked Place */}

@@ -35,6 +35,8 @@ export const es: Translations = {
     today: 'Hoy',
     tomorrow: 'Mañana',
     inDays: 'en {n} días',
+    daysAgo: 'hace {n} días',
+    added: 'Añadido',
     manage: 'Gestionar',
     nextTransport: 'PRÓXIMO TRANSPORTE',
     selectDate: 'Seleccionar fecha',
@@ -193,6 +195,7 @@ export const es: Translations = {
   trip: {
     tabs: {
       overview: 'General',
+      info: 'Info',
       itinerary: 'Itinerario',
       places: 'Lugares',
       expenses: 'Gastos',
@@ -370,6 +373,12 @@ export const es: Translations = {
     errorMessage: 'Verifica tu conexión e intenta de nuevo.',
     retry: 'Intentar de nuevo',
     showMore: 'Ver más',
+    suggestionsSubtitle: 'Sugerencias para cada destino',
+    myTripSection: 'MI VIAJE',
+    attachedDocuments: 'DOCUMENTOS ADJUNTOS',
+    removeFromTrip: 'Quitar del Viaje',
+    addToTrip: 'Añadir al Viaje',
+    loadingDetails: 'Cargando detalles...',
     categories: {
       all: 'Todos',
       restaurant: 'Restaurantes',
@@ -409,6 +418,7 @@ export const es: Translations = {
       price: 'Precio',
       category: 'Categoría',
       description: 'Descripción',
+      maps: 'Maps',
     },
   },
   expenses: {
@@ -646,6 +656,11 @@ export const es: Translations = {
     night: 'noche',
     addTitle: 'Alojamiento en',
     type: 'Tipo',
+    types: {
+      hotel: 'Hotel',
+      house: 'Casa / Apartamento',
+      other: 'Otro',
+    },
     hotelName: 'Nombre del hotel',
     hotelSearchPlaceholder: 'Buscar hotel...',
     localName: 'Nombre del lugar',
@@ -655,6 +670,7 @@ export const es: Translations = {
     fetchingAddress: 'Buscando dirección...',
     save: 'Guardar Alojamiento',
     confirmationAttached: 'Confirmación adjunta',
+    bookingRef: 'Reserva',
   },
   documentsExtra: {
     openError: 'No se pudo abrir el documento.',

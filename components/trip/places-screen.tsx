@@ -127,7 +127,7 @@ function PlaceDetailModal({
   const handleAddAttachment = async (uri: string) => {
     const newAtt: PlaceAttachment = {
       id: generateId(),
-      name: uri.split('/').pop() || 'Documento',
+      name: uri.split('/').pop() || t.documents.title,
       url: uri,
       type: uri.endsWith('.pdf') ? 'pdf' : 'image',
     };
@@ -216,7 +216,7 @@ function PlaceDetailModal({
               <View style={styles.detailRow}>
                 <Ionicons name="time-outline" size={15} color={colors.muted} />
                 <View>
-                  <Text style={styles.detailRowLabel}>HORÁRIO</Text>
+                  <Text style={styles.detailRowLabel}>{t.places.details.hours.toUpperCase()}</Text>
                   <Text style={styles.detailRowValue}>{place.hours}</Text>
                 </View>
               </View>
@@ -226,7 +226,7 @@ function PlaceDetailModal({
               <View style={styles.detailRow}>
                 <Ionicons name="location-outline" size={15} color={colors.muted} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.detailRowLabel}>ENDEREÇO</Text>
+                  <Text style={styles.detailRowLabel}>{t.places.details.address.toUpperCase()}</Text>
                   <Text style={styles.detailRowValue}>{place.address}</Text>
                 </View>
               </View>
@@ -236,7 +236,7 @@ function PlaceDetailModal({
               <View style={styles.detailRow}>
                 <Ionicons name="call-outline" size={15} color={colors.muted} />
                 <View>
-                  <Text style={styles.detailRowLabel}>TELEFONE</Text>
+                  <Text style={styles.detailRowLabel}>{t.places.details.phone.toUpperCase()}</Text>
                   <Text style={styles.detailRowValue}>{place.phone}</Text>
                 </View>
               </View>
@@ -247,13 +247,13 @@ function PlaceDetailModal({
                 {place.website ? (
                   <TouchableOpacity onPress={() => Linking.openURL(place.website!)} style={styles.detailActionBtn}>
                     <Ionicons name="globe-outline" size={16} color={colors.foreground} />
-                    <Text style={styles.detailActionText}>Site</Text>
+                    <Text style={styles.detailActionText}>{t.places.details.website}</Text>
                   </TouchableOpacity>
                 ) : null}
                 {(place.address || (place.lat && place.lng)) ? (
                   <TouchableOpacity onPress={openMaps} style={styles.detailActionBtn}>
                     <Ionicons name="map-outline" size={16} color={colors.foreground} />
-                    <Text style={styles.detailActionText}>Maps</Text>
+                    <Text style={styles.detailActionText}>{t.places.details.maps}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -262,7 +262,7 @@ function PlaceDetailModal({
             {/* Attachments section */}
             {isAdded && (place.attachments || []).length > 0 ? (
               <View style={styles.attachSection}>
-                <Text style={styles.attachSectionLabel}>DOCUMENTOS ANEXADOS</Text>
+                <Text style={styles.attachSectionLabel}>{t.places.attachedDocuments}</Text>
                 {(place.attachments || []).map((att, idx) => (
                   <TouchableOpacity
                     key={att.id}
@@ -271,7 +271,7 @@ function PlaceDetailModal({
                     onPress={() => {
                       if (att.url) {
                         Linking.openURL(att.url).catch(() =>
-                          Alert.alert('Erro', 'Não foi possível abrir o documento.')
+                          Alert.alert(t.common.error, t.documentsExtra.openError)
                         );
                       }
                     }}
@@ -297,7 +297,7 @@ function PlaceDetailModal({
             {isAdded && canEdit ? (
               <View style={styles.attachSection}>
                 <DocAttachField
-                  label="Adicionar documento"
+                  label={t.documents.addDocument}
                   uri={null}
                   onPick={handleAddAttachment}
                   onRemove={() => {}}
@@ -311,7 +311,7 @@ function PlaceDetailModal({
                 style={styles.removeActionBtn}
               >
                 <Ionicons name="trash-outline" size={16} color={colors.error} />
-                <Text style={styles.removeActionText}>Remover da Viagem</Text>
+                <Text style={styles.removeActionText}>{t.places.removeFromTrip}</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
@@ -319,7 +319,7 @@ function PlaceDetailModal({
                 style={styles.addActionBtn}
               >
                 <Ionicons name="add" size={18} color={colors.textOnPrimary} />
-                <Text style={styles.addActionText}>Adicionar à Viagem</Text>
+                <Text style={styles.addActionText}>{t.places.addToTrip}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -385,6 +385,7 @@ function AvailPlaceRow({
 }) {
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const t = useTranslation();
   return (
     <TouchableOpacity onPress={onPress} style={styles.availRow} activeOpacity={0.75}>
       {place.imageUrl ? (
@@ -404,17 +405,17 @@ function AvailPlaceRow({
         canEdit ? (
           <TouchableOpacity onPress={onRemove} style={styles.addedBadge}>
             <Ionicons name="checkmark" size={12} color={colors.textAccent} />
-            <Text style={styles.addedBadgeText}>Adicionado</Text>
+            <Text style={styles.addedBadgeText}>{t.common.added}</Text>
           </TouchableOpacity>
         ) : (
           <View style={styles.addedBadge}>
             <Ionicons name="checkmark" size={12} color={colors.textAccent} />
-            <Text style={styles.addedBadgeText}>Adicionado</Text>
+            <Text style={styles.addedBadgeText}>{t.common.added}</Text>
           </View>
         )
       ) : canEdit ? (
         <TouchableOpacity onPress={onAdd} style={styles.addChip}>
-          <Text style={styles.addChipText}>Adicionar</Text>
+          <Text style={styles.addChipText}>{t.common.add}</Text>
         </TouchableOpacity>
       ) : null}
     </TouchableOpacity>
@@ -686,6 +687,7 @@ function CustomSearchResultRow({
 }) {
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const t = useTranslation();
   return (
     <TouchableOpacity style={styles.customResultRow} onPress={onPress} activeOpacity={0.7} disabled={isAdded}>
       {result.imageUrl ? (
@@ -708,7 +710,7 @@ function CustomSearchResultRow({
       {isAdded ? (
         <View style={styles.addedBadge}>
           <Ionicons name="checkmark" size={12} color={colors.textAccent} />
-          <Text style={styles.addedBadgeText}>Adicionado</Text>
+          <Text style={styles.addedBadgeText}>{t.common.added}</Text>
         </View>
       ) : (
         <View style={styles.customResultAddBtn}>
@@ -734,6 +736,7 @@ function CustomPlacePreviewModal({
 }) {
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const t = useTranslation();
   const detailsQuery = trpc.places.curatedDetails.useQuery(
     { placeId: result.placeId, language },
     { enabled: !!result.placeId, staleTime: 1000 * 60 * 60 * 24 }
@@ -763,7 +766,7 @@ function CustomPlacePreviewModal({
             {detailsQuery.isFetching ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
                 <ActivityIndicator size="small" color={colors.textAccent} />
-                <Text style={{ color: colors.muted, fontSize: 13 }}>Carregando detalhes...</Text>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>{t.places.loadingDetails}</Text>
               </View>
             ) : (
               <>
@@ -771,7 +774,7 @@ function CustomPlacePreviewModal({
                   <View style={styles.detailRow}>
                     <Ionicons name="location-outline" size={15} color={colors.muted} />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.detailRowLabel}>ENDEREÇO</Text>
+                      <Text style={styles.detailRowLabel}>{t.places.details.address.toUpperCase()}</Text>
                       <Text style={styles.detailRowValue}>{address}</Text>
                     </View>
                   </View>
@@ -780,7 +783,7 @@ function CustomPlacePreviewModal({
                   <View style={styles.detailRow}>
                     <Ionicons name="time-outline" size={15} color={colors.muted} />
                     <View>
-                      <Text style={styles.detailRowLabel}>HORÁRIO</Text>
+                      <Text style={styles.detailRowLabel}>{t.places.details.hours.toUpperCase()}</Text>
                       <Text style={styles.detailRowValue}>{hours}</Text>
                     </View>
                   </View>
@@ -793,7 +796,7 @@ function CustomPlacePreviewModal({
               style={styles.addActionBtn}
             >
               <Ionicons name="add" size={18} color={colors.textOnPrimary} />
-              <Text style={styles.addActionText}>Adicionar à Viagem</Text>
+              <Text style={styles.addActionText}>{t.places.addToTrip}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1045,14 +1048,14 @@ export function PlacesScreen({ tripId, places, destinations, permissions }: Plac
               {customSearchQuery.isFetching ? (
                 <ActivityIndicator size="small" color={colors.textOnPrimary} />
               ) : (
-                <Text style={styles.customSearchBtnText}>Buscar</Text>
+                <Text style={styles.customSearchBtnText}>{t.common.search}</Text>
               )}
             </TouchableOpacity>
           </View>
 
           {customSearchEnabled && !customSearchQuery.isFetching && customResults.length === 0 && customQuery.trim().length >= 2 && (
             <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', paddingVertical: 12 }}>
-              Nenhum resultado encontrado. Tente outros termos.
+              {t.places.noCustomResults}
             </Text>
           )}
           {customResults.map((result: any) => (
@@ -1088,7 +1091,7 @@ export function PlacesScreen({ tripId, places, destinations, permissions }: Plac
       <View style={styles.sectionBlock}>
         {/* Header row: label */}
         <View style={styles.myViagemHeader}>
-          <Text style={styles.sectionLabel}>MINHA VIAGEM</Text>
+          <Text style={styles.sectionLabel}>{t.places.myTripSection}</Text>
         </View>
 
         {/* Destination filter */}
@@ -1154,7 +1157,7 @@ export function PlacesScreen({ tripId, places, destinations, permissions }: Plac
       <View style={styles.sectionBlock}>
         <View style={styles.availHeader}>
           <Text style={styles.sectionLabel}>{t.places.recommendations}</Text>
-          <Text style={styles.availSubtitle}>Sugestões para cada destino</Text>
+          <Text style={styles.availSubtitle}>{t.places.suggestionsSubtitle}</Text>
         </View>
 
         {/* AI suggestions per destination — auto-loads */}

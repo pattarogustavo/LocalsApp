@@ -18,7 +18,7 @@ import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import { useTripsStore } from '@/store/trips';
 import { useAuthStore } from '@/store/auth';
-import { generateId } from '@/utils/trip-helpers';
+import { generateId, formatDate } from '@/utils/trip-helpers';
 import type { Trip, Accommodation, AccommodationType, Destination } from '@/types/voyage';
 import { PlacesAutocompleteInput, type PlaceResult } from '@/components/ui/places-autocomplete-input';
 import { DatePickerField } from '@/components/ui/date-picker-field';
@@ -34,20 +34,15 @@ function withAlpha(hex: string, alpha: number): string {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-const TYPE_OPTIONS: { id: AccommodationType; label: string; icon: string }[] = [
-  { id: 'hotel', label: 'Hotel', icon: '🏨' },
-  { id: 'house', label: 'Casa / Apartamento', icon: '🏠' },
-  { id: 'other', label: 'Outro', icon: '📍' },
-];
+function getTypeOptions(t: ReturnType<typeof useTranslation>): { id: AccommodationType; label: string; icon: string }[] {
+  return [
+    { id: 'hotel', label: t.accommodation.types.hotel, icon: '🏨' },
+    { id: 'house', label: t.accommodation.types.house, icon: '🏠' },
+    { id: 'other', label: t.accommodation.types.other, icon: '📍' },
+  ];
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-function formatDate(iso: string) {
-  const d = new Date(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-}
 
 function nightsBetween(checkIn: string, checkOut: string) {
   const a = new Date(checkIn);
@@ -177,22 +172,22 @@ function AddAccommodationModal({
             {/* 1. Type */}
             <Text style={[styles.fieldLabel, { color: colors.muted }]}>{t.accommodation.type.toUpperCase()}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.typeRow} keyboardShouldPersistTaps="handled">
-              {TYPE_OPTIONS.map((t) => (
+              {getTypeOptions(t).map((opt) => (
                 <Pressable
-                  key={t.id}
-                  onPress={() => setType(t.id)}
+                  key={opt.id}
+                  onPress={() => setType(opt.id)}
                   style={({ pressed }) => [
                     styles.typeChip,
                     {
-                      backgroundColor: type === t.id ? colors.primary : colors.surface,
-                      borderColor: type === t.id ? colors.primary : colors.border,
+                      backgroundColor: type === opt.id ? colors.primary : colors.surface,
+                      borderColor: type === opt.id ? colors.primary : colors.border,
                       opacity: pressed ? 0.8 : 1,
                     },
                   ]}
                 >
-                  <Text style={styles.typeChipEmoji}>{t.icon}</Text>
-                  <Text style={[styles.typeChipLabel, { color: type === t.id ? colors.textOnPrimary : colors.foreground }]}>
-                    {t.label}
+                  <Text style={styles.typeChipEmoji}>{opt.icon}</Text>
+                  <Text style={[styles.typeChipLabel, { color: type === opt.id ? colors.textOnPrimary : colors.foreground }]}>
+                    {opt.label}
                   </Text>
                 </Pressable>
               ))}
@@ -350,6 +345,7 @@ interface AccommodationBlockProps {
 
 export function AccommodationBlock({ trip, permissions }: AccommodationBlockProps) {
   const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { canEdit } = permissions;
@@ -378,7 +374,7 @@ export function AccommodationBlock({ trip, permissions }: AccommodationBlockProp
               <Text style={styles.noAccText}>{t.accommodation.noAccommodation}</Text>
             ) : (
               destAccommodations.map((acc) => {
-                const typeInfo = TYPE_OPTIONS.find((t) => t.id === acc.type);
+                const typeInfo = getTypeOptions(t).find((opt) => opt.id === acc.type);
                 const nights = nightsBetween(acc.checkIn, acc.checkOut);
                 return (
                   <View key={acc.id} style={styles.accCard}>
@@ -387,10 +383,10 @@ export function AccommodationBlock({ trip, permissions }: AccommodationBlockProp
                       <View style={styles.accInfo}>
                         <Text style={styles.accName}>{acc.name}</Text>
                         <Text style={styles.accDates}>
-                          {formatDate(acc.checkIn)} → {formatDate(acc.checkOut)} ·                           {nights} {t.accommodation.nights}
+                          {formatDate(acc.checkIn, 'short', preferredLanguage)} → {formatDate(acc.checkOut, 'short', preferredLanguage)} ·                           {nights} {t.accommodation.nights}
                         </Text>
                         {acc.confirmationCode && (
-                          <Text style={styles.accCode}>Reserva: {acc.confirmationCode}</Text>
+                          <Text style={styles.accCode}>{t.accommodation.bookingRef}: {acc.confirmationCode}</Text>
                         )}
                         {acc.address && (
                           <Text style={styles.accAddress} numberOfLines={1}>{acc.address}</Text>

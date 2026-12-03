@@ -35,6 +35,8 @@ export const fr: Translations = {
     today: "Aujourd'hui",
     tomorrow: 'Demain',
     inDays: 'dans {n} jours',
+    daysAgo: 'il y a {n} jours',
+    added: 'Ajouté',
     manage: 'Gérer',
     nextTransport: 'PROCHAIN TRANSPORT',
     selectDate: 'Sélectionner une date',
@@ -197,6 +199,7 @@ export const fr: Translations = {
   trip: {
     tabs: {
       overview: 'Général',
+      info: 'Infos',
       itinerary: 'Itinéraire',
       places: 'Lieux',
       expenses: 'Dépenses',
@@ -376,6 +379,12 @@ export const fr: Translations = {
     errorMessage: 'Vérifiez votre connexion et réessayez.',
     retry: 'Réessayer',
     showMore: 'Voir plus',
+    suggestionsSubtitle: 'Suggestions pour chaque destination',
+    myTripSection: 'MON VOYAGE',
+    attachedDocuments: 'DOCUMENTS JOINTS',
+    removeFromTrip: 'Retirer du Voyage',
+    addToTrip: 'Ajouter au Voyage',
+    loadingDetails: 'Chargement des détails...',
     categories: {
       all: 'Tous',
       restaurant: 'Restaurants',
@@ -415,6 +424,7 @@ export const fr: Translations = {
       price: 'Prix',
       category: 'Catégorie',
       description: 'Description',
+      maps: 'Maps',
     },
   },
 
@@ -655,6 +665,11 @@ export const fr: Translations = {
     night: 'nuit',
     addTitle: 'Hébergement à',
     type: 'Type',
+    types: {
+      hotel: 'Hôtel',
+      house: 'Maison / Appartement',
+      other: 'Autre',
+    },
     hotelName: "Nom de l'hôtel",
     hotelSearchPlaceholder: "Rechercher un hôtel...",
     localName: 'Nom du lieu',
@@ -664,6 +679,7 @@ export const fr: Translations = {
     fetchingAddress: "Récupération de l'adresse...",
     save: "Enregistrer l'hébergement",
     confirmationAttached: 'Confirmation jointe',
+    bookingRef: 'Réservation',
   },
 
   documentsExtra: {

@@ -205,13 +205,6 @@ type TabKey = 'geral' | 'transporte' | 'hospedagem' | 'lugares' | 'fotos' | 'his
 
 // TABS are now built dynamically inside the component using translations
 
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-function formatDateDisplay(iso: string) {
-  const d = new Date(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
-
 // ─── Edit Date Modal ────────────────────────────────────────────────────────
 
 function EditDateModal({
@@ -522,6 +515,7 @@ export default function TripDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const colors = useColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const {
@@ -607,7 +601,7 @@ export default function TripDetailScreen() {
 
   const TABS: { key: TabKey; label: string; icon: string }[] = [
     { key: 'geral', label: t.trip.tabs.overview, icon: 'location' },
-    { key: 'historia', label: 'Info', icon: 'information-circle' },
+    { key: 'historia', label: t.trip.tabs.info, icon: 'information-circle' },
     { key: 'transporte', label: t.transport.title, icon: 'airplane' },
     { key: 'hospedagem', label: t.accommodation.title, icon: 'bed' },
     { key: 'lugares', label: t.places.title, icon: 'map' },
@@ -711,7 +705,7 @@ export default function TripDetailScreen() {
   }
 
   const heroImage = getHeroImage(trip);
-  const tripName = getTripName(trip);
+  const tripName = getTripName(trip, t);
   const countryName = trip.destinations.map((d) => d.country || d.name).join(', ');
 
   const handleDelete = () => {
@@ -841,7 +835,7 @@ export default function TripDetailScreen() {
             >
               <Ionicons name="calendar-outline" size={14} color={colors.textAccent} />
               <Text style={styles.actionBtnText}>{t.trip.overview.dates}</Text>
-              <Text style={styles.actionBtnValue} numberOfLines={1}>{formatDateDisplay(trip.startDate)}</Text>
+              <Text style={styles.actionBtnValue} numberOfLines={1}>{formatDate(trip.startDate, 'medium', preferredLanguage)}</Text>
             </TouchableOpacity>
 
             <View style={styles.actionBtnDivider} />

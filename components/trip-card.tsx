@@ -18,6 +18,7 @@ import * as Haptics from 'expo-haptics';
 import type { Trip } from '@/types/voyage';
 import { getTripBadge, getTripName, formatDate } from '@/utils/trip-helpers';
 import { useTripsStore } from '@/store/trips';
+import { useAuthStore } from '@/store/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { SchemeColors } from '@/constants/theme';
 
@@ -133,12 +134,13 @@ interface TripCardProps {
 
 export function TripCard({ trip, onPress, style, isShared, onHideShared }: TripCardProps) {
   const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const deleteTrip = useTripsStore((s) => s.deleteTrip);
   const swipeableRef = useRef<Swipeable>(null);
-  const badge = getTripBadge(trip);
-  const name = getTripName(trip);
+  const badge = getTripBadge(trip, t);
+  const name = getTripName(trip, t);
   const imageUrl = getImageForTrip(trip);
-  const dateRange = `${formatDate(trip.startDate, 'short')} – ${formatDate(trip.endDate, 'short')}`;
+  const dateRange = `${formatDate(trip.startDate, 'short', preferredLanguage)} – ${formatDate(trip.endDate, 'short', preferredLanguage)}`;
   const destNames = trip.destinations.map((d) => d.name).join(' · ');
 
   const renderRightActions = () => (
@@ -292,6 +294,7 @@ function StackedCardRow({
   onHideShared?: (trip: Trip) => void;
 }) {
   const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const deleteTrip = useTripsStore((s) => s.deleteTrip);
   const swipeableRef = useRef<Swipeable>(null);
 
@@ -309,9 +312,9 @@ function StackedCardRow({
     return { transform: [{ translateY: shift }] };
   });
   const imageUrl = getImageForTrip(trip);
-  const name = getTripName(trip);
-  const badge = getTripBadge(trip);
-  const dateRange = `${formatDate(trip.startDate, 'short')} – ${formatDate(trip.endDate, 'short')}`;
+  const name = getTripName(trip, t);
+  const badge = getTripBadge(trip, t);
+  const dateRange = `${formatDate(trip.startDate, 'short', preferredLanguage)} – ${formatDate(trip.endDate, 'short', preferredLanguage)}`;
   const destNames = trip.destinations.map((d) => d.name).join(' · ');
 
   const renderRightActions = () => (

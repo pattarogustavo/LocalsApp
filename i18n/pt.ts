@@ -34,6 +34,8 @@ export const pt = {
     today: 'Hoje',
     tomorrow: 'Amanhã',
     inDays: 'em {n} dias',
+    daysAgo: 'há {n} dias',
+    added: 'Adicionado',
     manage: 'Gerenciar',
     nextTransport: 'PRÓXIMO TRANSPORTE',
     selectDate: 'Selecionar data',
@@ -200,6 +202,7 @@ export const pt = {
   trip: {
     tabs: {
       overview: 'Geral',
+      info: 'Info',
       itinerary: 'Roteiro',
       places: 'Lugares',
       expenses: 'Despesas',
@@ -381,6 +384,12 @@ export const pt = {
     errorMessage: 'Verifique sua conexão e tente novamente.',
     retry: 'Tentar de novo',
     showMore: 'Ver mais',
+    suggestionsSubtitle: 'Sugestões para cada destino',
+    myTripSection: 'MINHA VIAGEM',
+    attachedDocuments: 'DOCUMENTOS ANEXADOS',
+    removeFromTrip: 'Remover da Viagem',
+    addToTrip: 'Adicionar à Viagem',
+    loadingDetails: 'Carregando detalhes...',
     categories: {
       all: 'Todos',
       restaurant: 'Restaurantes',
@@ -420,6 +429,7 @@ export const pt = {
       price: 'Preço',
       category: 'Categoria',
       description: 'Descrição',
+      maps: 'Maps',
     },
   },
 
@@ -668,6 +678,11 @@ export const pt = {
     night: 'noite',
     addTitle: 'Hospedagem em',
     type: 'Tipo',
+    types: {
+      hotel: 'Hotel',
+      house: 'Casa / Apartamento',
+      other: 'Outro',
+    },
     hotelName: 'Nome do hotel',
     hotelSearchPlaceholder: 'Buscar hotel...',
     localName: 'Nome do local',
@@ -677,6 +692,7 @@ export const pt = {
     fetchingAddress: 'Buscando endereço...',
     save: 'Salvar Hospedagem',
     confirmationAttached: 'Confirmação anexada',
+    bookingRef: 'Reserva',
   },
 
   // ── Documents (extra keys) ───────────────────────────────────────────────────────────────────────────────────

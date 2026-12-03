@@ -1,4 +1,7 @@
 import type { Trip, Destination, CityTransportMode } from '@/types/voyage';
+import { pt, en, es, fr, de, it, type Translations } from '../i18n';
+
+const ALL_TRANSLATIONS: Translations[] = [pt, en, es, fr, de, it];
 
 export function generateId(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -16,11 +19,44 @@ export function haversineDistanceMeters(lat1: number, lng1: number, lat2: number
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-export function formatDate(dateStr: string, format: 'short' | 'medium' | 'long' = 'medium'): string {
+const MONTHS_SHORT: Record<string, string[]> = {
+  pt: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  es: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+  fr: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'],
+  de: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+  it: ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+};
+
+const MONTHS_FULL: Record<string, string[]> = {
+  pt: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  es: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+  fr: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
+  de: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+  it: ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'],
+};
+
+const WEEKDAYS_SHORT: Record<string, string[]> = {
+  pt: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  es: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
+  fr: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
+  de: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
+  it: ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'],
+};
+
+function dateLangKey(lang?: string): string {
+  const code = lang?.slice(0, 2).toLowerCase();
+  return code && MONTHS_SHORT[code] ? code : 'pt';
+}
+
+export function formatDate(dateStr: string, format: 'short' | 'medium' | 'long' = 'medium', lang?: string): string {
   const date = new Date(dateStr);
-  const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  const monthsFull = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-  const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const key = dateLangKey(lang);
+  const months = MONTHS_SHORT[key];
+  const monthsFull = MONTHS_FULL[key];
+  const days = WEEKDAYS_SHORT[key];
 
   if (format === 'short') {
     return `${date.getDate()} ${months[date.getMonth()]}`;
@@ -31,10 +67,9 @@ export function formatDate(dateStr: string, format: 'short' | 'medium' | 'long' 
   return `${days[date.getDay()]}, ${date.getDate()} de ${monthsFull[date.getMonth()]} de ${date.getFullYear()}`;
 }
 
-export function getDayOfWeek(dateStr: string): string {
+export function getDayOfWeek(dateStr: string, lang?: string): string {
   const date = new Date(dateStr);
-  const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-  return days[date.getDay()];
+  return WEEKDAYS_SHORT[dateLangKey(lang)][date.getDay()];
 }
 
 export function getDaysUntil(dateStr: string): number {
@@ -64,16 +99,17 @@ export function isTripOngoing(trip: Trip): boolean {
   return daysUntilStart <= 0 && daysUntilEnd >= 0;
 }
 
-export function getTripBadge(trip: Trip): string {
+export function getTripBadge(trip: Trip, t?: Translations): string {
   const daysUntil = getDaysUntil(trip.startDate);
   const daysSince = getDaysSince(trip.endDate);
+  const common = t?.common;
 
   if (daysUntil > 0) {
-    return `em ${daysUntil} dias`;
+    return common ? common.inDays.replace('{n}', String(daysUntil)) : `em ${daysUntil} dias`;
   } else if (daysSince > 0) {
-    return `há ${daysSince} dias`;
+    return common ? common.daysAgo.replace('{n}', String(daysSince)) : `há ${daysSince} dias`;
   } else {
-    return 'hoje';
+    return common ? common.today : 'hoje';
   }
 }
 
@@ -89,8 +125,43 @@ const CREATIVE_PREFIXES_MULTI = [
   'Explorando', 'Viagem por', 'Passagem por',
 ];
 
-export function getTripName(trip: Trip): string {
-  if (trip.name) return trip.name;
+/**
+ * Builds the same "X Days in Y" (single destination) / "A + B" (multiple
+ * destinations) string create-trip-sheet.tsx stamps onto a brand-new trip's
+ * `name`, but for an arbitrary language — so it can be recomputed on demand
+ * instead of only once, at creation time.
+ */
+function buildAutoTripName(totalDays: number, destinations: Destination[], t: Translations): string {
+  if (destinations.length === 1) {
+    const dayLabel = totalDays === 1 ? t.trip.oneDay : t.trip.multiDay.replace('{days}', String(totalDays));
+    return `${dayLabel} ${t.trip.in} ${destinations[0].name}`;
+  }
+  return destinations.map((d) => d.name).join(' + ');
+}
+
+/**
+ * A multi-destination auto name ("Paris + Rome") has no language-specific
+ * words, so it's already language-neutral. A single-destination one
+ * ("3 Days in Geneva") does — detect it by checking whether `name` matches
+ * the auto-generated pattern in ANY of the 6 supported languages (covers a
+ * trip created while the app was in a different language than it is now).
+ * There's no manual trip-rename feature today, so every `trip.name` is
+ * still algorithmic — this never risks overwriting user-chosen text.
+ */
+function isAutoTripName(name: string, totalDays: number, destinations: Destination[]): boolean {
+  if (destinations.length !== 1) {
+    return name === destinations.map((d) => d.name).join(' + ');
+  }
+  return ALL_TRANSLATIONS.some((tr) => buildAutoTripName(totalDays, destinations, tr) === name);
+}
+
+export function getTripName(trip: Trip, t?: Translations): string {
+  if (trip.name) {
+    if (t && isAutoTripName(trip.name, trip.totalDays, trip.destinations)) {
+      return buildAutoTripName(trip.totalDays, trip.destinations, t);
+    }
+    return trip.name;
+  }
   const dests = trip.destinations;
   if (dests.length === 0) return `Viagem de ${trip.totalDays} Dias`;
 
