@@ -95,18 +95,28 @@ function computeSettlement(expenses: Expense[], travelers: Traveler[], selfLabel
   return { balance, transactions };
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+// ─── Add Expense Modal ─────────────────────────────────────────────────────────
+// Extracted out of ExpensesBlock so the exact same "Nova Despesa" sheet can
+// also be triggered from ExpensesSummaryCard (Geral tab) without duplicating
+// the form state/logic.
 
-export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency, travelers = [], permissions }: ExpensesBlockProps) {
-  const canEdit = permissions.canEdit;
+interface AddExpenseModalProps {
+  tripId: string;
+  currency: string;
+  lastExpenseCurrency?: string;
+  travelers: Traveler[];
+  permissions: TripPermissions;
+  visible: boolean;
+  onClose: () => void;
+}
+
+function AddExpenseModal({ tripId, currency, lastExpenseCurrency, travelers, permissions, visible, onClose }: AddExpenseModalProps) {
   const t = useTranslation();
   const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const CATEGORIES = useMemo(() => getCategories(t), [t]);
   const addExpense = useTripsStore((s) => s.addExpense);
-  const removeExpense = useTripsStore((s) => s.removeExpense);
-  const [showModal, setShowModal] = useState(false);
   // Shows the add-traveler form IN PLACE of the expense form, inside this
   // SAME modal, instead of opening a second native Modal on top of this
   // one — stacking two RN Modals silently fails to present the second one
@@ -114,7 +124,6 @@ export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency,
   // are never lost (they're untouched component state, and the modal never
   // actually closes).
   const [showAddTravelerForm, setShowAddTravelerForm] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<Expense['category']>('other');
@@ -156,27 +165,21 @@ export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency,
     return Array.from(new Set(names));
   }, [travelers, selfName]);
 
+  const money = (amt: number, curr: string = currency) => formatMoney(amt, curr, preferredLanguage);
+
   // Pre-select "self" as both payer and sole participant every time the
   // modal opens (including the very first time, before any expense was ever
   // added) — payer/participants must always show a selection, even on a
   // solo trip with no other travelers.
   useEffect(() => {
-    if (showModal) {
+    if (visible) {
       setPaidBy(selfName);
       setSplitWith([selfName]);
       setShowAddTravelerForm(false);
       setExpenseCurrency(lastExpenseCurrency || currency);
       setRateEditedManually(false);
     }
-  }, [showModal, selfName, lastExpenseCurrency, currency]);
-
-  const total = expenses.reduce((sum, e) => sum + baseAmountOf(e), 0);
-  const money = (amt: number, curr: string = currency) => formatMoney(amt, curr, preferredLanguage);
-
-  const { balance, transactions } = useMemo(
-    () => computeSettlement(expenses, travelers, selfName),
-    [expenses, travelers, selfName]
-  );
+  }, [visible, selfName, lastExpenseCurrency, currency]);
 
   const toggleParticipant = (name: string) => {
     setSplitWith((prev) =>
@@ -204,13 +207,205 @@ export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency,
       rateSource: !needsRate || (!rateEditedManually && rateQuery.data?.rates?.[0]?.rate != null) ? 'frankfurter' : 'manual',
     };
     await addExpense(tripId, expense);
-    setShowModal(false);
+    onClose();
     setDescription('');
     setAmount('');
     setCategory('other');
     setPaidBy(selfName);
     setSplitWith([]);
   };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide">
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlayModal }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView style={{ backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
+            contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {showAddTravelerForm ? (
+              // Embedded directly in THIS already-open modal, never as a
+              // second stacked Modal — two RN Modals on top of each other
+              // silently fail to present the second one on iOS. Category/
+              // description/amount/paidBy/splitWith below are untouched
+              // component state, so nothing typed so far is lost while
+              // this sub-flow is shown.
+              <AddTravelerForm
+                tripId={tripId}
+                travelers={travelers}
+                onDone={() => setShowAddTravelerForm(false)}
+              />
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                  <Text style={{ fontSize: 22, fontFamily: 'serif', fontStyle: 'italic', color: colors.foreground }}>
+                    {t.expenses.newExpense}
+                  </Text>
+                  <TouchableOpacity onPress={onClose}>
+                    <Ionicons name="close-circle" size={26} color={colors.foreground} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Category */}
+                <Text style={styles.formLabel}>{t.expenses.category}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+                  {CATEGORIES.map((c) => (
+                    <TouchableOpacity
+                      key={c.key}
+                      onPress={() => setCategory(c.key as any)}
+                      style={{
+                        flexDirection: 'row', alignItems: 'center', gap: 6,
+                        paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
+                        backgroundColor: category === c.key ? colors.primary : colors.surface,
+                      }}
+                    >
+                      <Ionicons name={c.icon as any} size={14} color={category === c.key ? colors.textOnPrimary : colors.foreground} />
+                      <Text style={{ fontSize: 12, color: category === c.key ? colors.textOnPrimary : colors.foreground }}>{c.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Description */}
+                <Text style={styles.formLabel}>{t.expenses.description}</Text>
+                <TextInput
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder={t.expenses.descriptionPlaceholder}
+                  placeholderTextColor={colors.muted}
+                  style={styles.formInput}
+                />
+
+                {/* Amount + currency */}
+                <Text style={styles.formLabel}>{t.expenses.amount}</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: needsRate ? 10 : 14 }}>
+                  <TextInput
+                    value={amount}
+                    onChangeText={setAmount}
+                    placeholder="0,00"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="decimal-pad"
+                    style={[styles.formInput, { flex: 1, marginBottom: 0 }]}
+                  />
+                  <CurrencyPicker value={expenseCurrency} onChange={setExpenseCurrency} compact />
+                </View>
+
+                {/* Exchange rate — only shown when the expense's currency differs
+                    from the trip's base currency. Prefilled from the daily rate,
+                    but always editable (e.g. the traveler's actual card rate). */}
+                {needsRate && (
+                  <View style={{ marginBottom: 14 }}>
+                    <Text style={styles.formLabel}>
+                      {t.expenses.exchangeRate} (1 {expenseCurrency} = ? {currency})
+                    </Text>
+                    <TextInput
+                      value={rateText}
+                      onChangeText={(v) => { setRateText(v); setRateEditedManually(true); }}
+                      placeholder="0,00"
+                      placeholderTextColor={colors.muted}
+                      keyboardType="decimal-pad"
+                      style={styles.formInput}
+                    />
+                    {rateQuery.isFetching ? (
+                      <Text style={styles.rateHint}>{t.expenses.rateLoading}</Text>
+                    ) : rateUnavailable ? (
+                      <Text style={styles.rateHint}>{t.expenses.rateUnavailable}</Text>
+                    ) : baseAmountPreview != null ? (
+                      <Text style={styles.rateHint}>≈ {money(baseAmountPreview)}</Text>
+                    ) : null}
+                  </View>
+                )}
+
+                {/* Paid by — always shown, even on a solo trip (self pre-selected) */}
+                <Text style={styles.formLabel}>{t.expenses.paidBy}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+                  {allParticipants.map((name) => (
+                    <TouchableOpacity
+                      key={name}
+                      onPress={() => setPaidBy(name)}
+                      style={{
+                        paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+                        backgroundColor: paidBy === name ? colors.primary : colors.surface,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, color: paidBy === name ? colors.textOnPrimary : colors.foreground, fontWeight: '600' }}>
+                        {name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Split with — always shown, even on a solo trip (self pre-selected) */}
+                <Text style={styles.formLabel}>{t.expenses.splitWith} ({t.expenses.emptyMeansAll})</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {allParticipants.map((name) => (
+                    <TouchableOpacity
+                      key={name}
+                      onPress={() => toggleParticipant(name)}
+                      style={{
+                        paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+                        backgroundColor: splitWith.includes(name) ? colors.primary : colors.surface,
+                        borderWidth: 1,
+                        borderColor: splitWith.includes(name) ? colors.primary : 'transparent',
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, color: splitWith.includes(name) ? colors.textOnPrimary : colors.foreground, fontWeight: '600' }}>
+                        {name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Add traveler — same flow/component as the Viajantes section at the bottom of the trip page, embedded inline (see showAddTravelerForm above) instead of duplicated */}
+                {permissions.canManageTravelers && (
+                  <TouchableOpacity
+                    onPress={() => setShowAddTravelerForm(true)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 20 }}
+                  >
+                    <Ionicons name="person-add-outline" size={14} color={colors.textAccent} />
+                    <Text style={{ fontSize: 13, color: colors.textAccent, fontWeight: '600' }}>
+                      {t.travelers.addTraveler}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  onPress={handleAdd}
+                  activeOpacity={0.7}
+                  style={{ backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center' }}
+                >
+                  <Text style={{ color: colors.textOnPrimary, fontWeight: '600', fontSize: 16 }}>{t.common.add}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency, travelers = [], permissions }: ExpensesBlockProps) {
+  const canEdit = permissions.canEdit;
+  const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const CATEGORIES = useMemo(() => getCategories(t), [t]);
+  const removeExpense = useTripsStore((s) => s.removeExpense);
+  const [showModal, setShowModal] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  const selfName = t.expenses.self;
+
+  const total = expenses.reduce((sum, e) => sum + baseAmountOf(e), 0);
+  const money = (amt: number, curr: string = currency) => formatMoney(amt, curr, preferredLanguage);
+
+  const { transactions } = useMemo(
+    () => computeSettlement(expenses, travelers, selfName),
+    [expenses, travelers, selfName]
+  );
 
   const displayedExpenses = showAll ? expenses : expenses.slice(0, 3);
 
@@ -223,8 +418,8 @@ export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency,
           <Text style={styles.sectionTitle}>{t.expenses.title.toUpperCase()}</Text>
         </View>
         {canEdit && (
-          <TouchableOpacity onPress={() => setShowModal(true)} style={styles.addBtn}>
-            <Ionicons name="add" size={14} color={colors.textAccent} />
+          <TouchableOpacity onPress={() => setShowModal(true)} style={[styles.addBtn, styles.addBtnFullPage]}>
+            <Ionicons name="add" size={16} color={colors.textAccent} />
             <Text style={styles.addBtnText}>{t.common.add}</Text>
           </TouchableOpacity>
         )}
@@ -299,173 +494,102 @@ export function ExpensesBlock({ tripId, expenses, currency, lastExpenseCurrency,
         </>
       )}
 
-      {/* Add Expense Modal */}
-      <Modal visible={showModal} transparent animationType="slide">
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlayModal }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            <ScrollView style={{ backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
-              contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24 }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {showAddTravelerForm ? (
-                // Embedded directly in THIS already-open modal, never as a
-                // second stacked Modal — two RN Modals on top of each other
-                // silently fail to present the second one on iOS. Category/
-                // description/amount/paidBy/splitWith below are untouched
-                // component state, so nothing typed so far is lost while
-                // this sub-flow is shown.
-                <AddTravelerForm
-                  tripId={tripId}
-                  travelers={travelers}
-                  onDone={() => setShowAddTravelerForm(false)}
-                />
-              ) : (
-                <>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                    <Text style={{ fontSize: 22, fontFamily: 'serif', fontStyle: 'italic', color: colors.foreground }}>
-                      {t.expenses.newExpense}
-                    </Text>
-                    <TouchableOpacity onPress={() => setShowModal(false)}>
-                      <Ionicons name="close-circle" size={26} color={colors.foreground} />
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Category */}
-                  <Text style={styles.formLabel}>{t.expenses.category}</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                    {CATEGORIES.map((c) => (
-                      <TouchableOpacity
-                        key={c.key}
-                        onPress={() => setCategory(c.key as any)}
-                        style={{
-                          flexDirection: 'row', alignItems: 'center', gap: 6,
-                          paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20,
-                          backgroundColor: category === c.key ? colors.primary : colors.surface,
-                        }}
-                      >
-                        <Ionicons name={c.icon as any} size={14} color={category === c.key ? colors.textOnPrimary : colors.foreground} />
-                        <Text style={{ fontSize: 12, color: category === c.key ? colors.textOnPrimary : colors.foreground }}>{c.label}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  {/* Description */}
-                  <Text style={styles.formLabel}>{t.expenses.description}</Text>
-                  <TextInput
-                    value={description}
-                    onChangeText={setDescription}
-                    placeholder={t.expenses.descriptionPlaceholder}
-                    placeholderTextColor={colors.muted}
-                    style={styles.formInput}
-                  />
-
-                  {/* Amount + currency */}
-                  <Text style={styles.formLabel}>{t.expenses.amount}</Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: needsRate ? 10 : 14 }}>
-                    <TextInput
-                      value={amount}
-                      onChangeText={setAmount}
-                      placeholder="0,00"
-                      placeholderTextColor={colors.muted}
-                      keyboardType="decimal-pad"
-                      style={[styles.formInput, { flex: 1, marginBottom: 0 }]}
-                    />
-                    <CurrencyPicker value={expenseCurrency} onChange={setExpenseCurrency} compact />
-                  </View>
-
-                  {/* Exchange rate — only shown when the expense's currency differs
-                      from the trip's base currency. Prefilled from the daily rate,
-                      but always editable (e.g. the traveler's actual card rate). */}
-                  {needsRate && (
-                    <View style={{ marginBottom: 14 }}>
-                      <Text style={styles.formLabel}>
-                        {t.expenses.exchangeRate} (1 {expenseCurrency} = ? {currency})
-                      </Text>
-                      <TextInput
-                        value={rateText}
-                        onChangeText={(v) => { setRateText(v); setRateEditedManually(true); }}
-                        placeholder="0,00"
-                        placeholderTextColor={colors.muted}
-                        keyboardType="decimal-pad"
-                        style={styles.formInput}
-                      />
-                      {rateQuery.isFetching ? (
-                        <Text style={styles.rateHint}>{t.expenses.rateLoading}</Text>
-                      ) : rateUnavailable ? (
-                        <Text style={styles.rateHint}>{t.expenses.rateUnavailable}</Text>
-                      ) : baseAmountPreview != null ? (
-                        <Text style={styles.rateHint}>≈ {money(baseAmountPreview)}</Text>
-                      ) : null}
-                    </View>
-                  )}
-
-                  {/* Paid by — always shown, even on a solo trip (self pre-selected) */}
-                  <Text style={styles.formLabel}>{t.expenses.paidBy}</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                    {allParticipants.map((name) => (
-                      <TouchableOpacity
-                        key={name}
-                        onPress={() => setPaidBy(name)}
-                        style={{
-                          paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-                          backgroundColor: paidBy === name ? colors.primary : colors.surface,
-                        }}
-                      >
-                        <Text style={{ fontSize: 13, color: paidBy === name ? colors.textOnPrimary : colors.foreground, fontWeight: '600' }}>
-                          {name}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  {/* Split with — always shown, even on a solo trip (self pre-selected) */}
-                  <Text style={styles.formLabel}>{t.expenses.splitWith} ({t.expenses.emptyMeansAll})</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                    {allParticipants.map((name) => (
-                      <TouchableOpacity
-                        key={name}
-                        onPress={() => toggleParticipant(name)}
-                        style={{
-                          paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-                          backgroundColor: splitWith.includes(name) ? colors.primary : colors.surface,
-                          borderWidth: 1,
-                          borderColor: splitWith.includes(name) ? colors.primary : 'transparent',
-                        }}
-                      >
-                        <Text style={{ fontSize: 13, color: splitWith.includes(name) ? colors.textOnPrimary : colors.foreground, fontWeight: '600' }}>
-                          {name}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  {/* Add traveler — same flow/component as the Viajantes section at the bottom of the trip page, embedded inline (see showAddTravelerForm above) instead of duplicated */}
-                  {permissions.canManageTravelers && (
-                    <TouchableOpacity
-                      onPress={() => setShowAddTravelerForm(true)}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 20 }}
-                    >
-                      <Ionicons name="person-add-outline" size={14} color={colors.textAccent} />
-                      <Text style={{ fontSize: 13, color: colors.textAccent, fontWeight: '600' }}>
-                        {t.travelers.addTraveler}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <TouchableOpacity
-                    onPress={handleAdd}
-                    activeOpacity={0.7}
-                    style={{ backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center' }}
-                  >
-                    <Text style={{ color: colors.textOnPrimary, fontWeight: '600', fontSize: 16 }}>{t.common.add}</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+      <AddExpenseModal
+        tripId={tripId}
+        currency={currency}
+        lastExpenseCurrency={lastExpenseCurrency}
+        travelers={travelers}
+        permissions={permissions}
+        visible={showModal}
+        onClose={() => setShowModal(false)}
+      />
     </View>
+  );
+}
+
+// ─── Summary Card (Geral tab) ──────────────────────────────────────────────────
+// Shows only the total + settlement, reusing the same computation and the same
+// "Nova Despesa" modal as the full ExpensesBlock (Despesas tab) — no duplicated
+// logic. Tapping the card navigates to the Despesas tab via onPress.
+
+interface ExpensesSummaryCardProps extends ExpensesBlockProps {
+  onPress: () => void;
+}
+
+export function ExpensesSummaryCard({ tripId, expenses, currency, lastExpenseCurrency, travelers = [], permissions, onPress }: ExpensesSummaryCardProps) {
+  const canEdit = permissions.canEdit;
+  const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [showModal, setShowModal] = useState(false);
+
+  const selfName = t.expenses.self;
+  const total = expenses.reduce((sum, e) => sum + baseAmountOf(e), 0);
+  const money = (amt: number) => formatMoney(amt, currency, preferredLanguage);
+
+  const { transactions } = useMemo(
+    () => computeSettlement(expenses, travelers, selfName),
+    [expenses, travelers, selfName]
+  );
+
+  return (
+    <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={styles.card}>
+      {/* Header */}
+      <View style={styles.row}>
+        <View style={styles.rowLeft}>
+          <Ionicons name="cash-outline" size={16} color={colors.textAccent} />
+          <Text style={styles.sectionTitle}>{t.expenses.title.toUpperCase()}</Text>
+        </View>
+        {canEdit && (
+          <TouchableOpacity onPress={() => setShowModal(true)} style={styles.addBtn}>
+            <Ionicons name="add" size={14} color={colors.textAccent} />
+            <Text style={styles.addBtnText}>{t.common.add}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {expenses.length === 0 ? (
+        <Text style={styles.emptyText}>{t.expenses.empty}</Text>
+      ) : (
+        <>
+          {/* Total */}
+          <View style={[styles.totalRow, { marginTop: 0, borderTopWidth: 0, paddingTop: 0 }]}>
+            <Text style={styles.totalLabel}>{t.expenses.total}</Text>
+            <Text style={styles.totalValue}>{money(total)}</Text>
+          </View>
+
+          {/* Settlement summary */}
+          {transactions.length > 0 && (
+            <View style={styles.settlementBox}>
+              <Text style={styles.settlementTitle}>{t.expenses.settlement.toUpperCase()}</Text>
+              {transactions.map((tx, i) => (
+                <View key={i} style={styles.settlementRow}>
+                  <Ionicons name="arrow-forward" size={12} color={colors.textAccent} />
+                  <Text style={styles.settlementText}>
+                    <Text style={{ fontWeight: '700', color: colors.foreground }}>{tx.from}</Text>
+                    {` ${t.expenses.pays} `}
+                    <Text style={{ fontWeight: '700', color: colors.textAccent }}>{money(tx.amount)}</Text>
+                    {` ${t.expenses.to} `}
+                    <Text style={{ fontWeight: '700', color: colors.foreground }}>{tx.to}</Text>
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </>
+      )}
+
+      <AddExpenseModal
+        tripId={tripId}
+        currency={currency}
+        lastExpenseCurrency={lastExpenseCurrency}
+        travelers={travelers}
+        permissions={permissions}
+        visible={showModal}
+        onClose={() => setShowModal(false)}
+      />
+    </TouchableOpacity>
   );
 }
 
@@ -502,6 +626,13 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
     paddingVertical: 4,
   },
   addBtnText: { color: colors.textAccent, fontSize: 12, fontWeight: '600' },
+  // Matches the Fotos tab's add button exactly (same style/position/size),
+  // used only on the full-page Despesas tab (ExpensesBlock), not the Geral
+  // tab summary card.
+  addBtnFullPage: {
+    borderRadius: 12,
+    paddingVertical: 5,
+  },
   emptyText: { color: colors.muted, fontSize: 13, marginTop: 4 },
   expenseRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   catIcon: {

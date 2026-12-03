@@ -30,7 +30,7 @@ import { getTripName, formatDate, getCurrencySymbol, getTripCurrencies } from '@
 import { toDateLocale } from '@/utils/date-locale';
 import { TransportBlock } from '@/components/trip/transport-block';
 import { DocumentsBlock } from '@/components/trip/documents-block';
-import { ExpensesBlock } from '@/components/trip/expenses-block';
+import { ExpensesBlock, ExpensesSummaryCard } from '@/components/trip/expenses-block';
 import { TravelersBlock } from '@/components/trip/travelers-block';
 import { TripCurrencySettingsModal } from '@/components/trip/trip-currency-settings-modal';
 import { PlacesScreen } from '@/components/trip/places-screen';
@@ -201,7 +201,7 @@ function getHeroImage(trip: any): string {
   return DESTINATION_IMAGES.default;
 }
 
-type TabKey = 'geral' | 'transporte' | 'hospedagem' | 'lugares' | 'fotos' | 'historia';
+type TabKey = 'geral' | 'transporte' | 'hospedagem' | 'lugares' | 'fotos' | 'despesas' | 'historia';
 
 // TABS are now built dynamically inside the component using translations
 
@@ -606,6 +606,7 @@ export default function TripDetailScreen() {
     { key: 'hospedagem', label: t.accommodation.title, icon: 'bed' },
     { key: 'lugares', label: t.places.title, icon: 'map' },
     { key: 'fotos', label: t.photos.title, icon: 'images' },
+    { key: 'despesas', label: t.expenses.title, icon: 'cash' },
   ];
   const [showEditDate, setShowEditDate] = useState(false);
   const [showEditDests, setShowEditDests] = useState(false);
@@ -898,13 +899,14 @@ export default function TripDetailScreen() {
 
         {/* Tab Content */}
         <View style={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
-          {activeTab === 'geral' && <GeralTab trip={trip} permissions={permissions} onGoToPlaces={() => setActiveTab('lugares')} onGoToTransport={() => setActiveTab('transporte')} />}
+          {activeTab === 'geral' && <GeralTab trip={trip} permissions={permissions} onGoToPlaces={() => setActiveTab('lugares')} onGoToTransport={() => setActiveTab('transporte')} onGoToExpenses={() => setActiveTab('despesas')} />}
           {activeTab === 'transporte' && <TransportTab trip={trip} permissions={permissions} />}
           {activeTab === 'hospedagem' && <AccommodationBlock trip={trip} permissions={permissions} />}
           {activeTab === 'lugares' && (
             <PlacesScreen tripId={trip.id} places={trip.places} destinations={trip.destinations} permissions={permissions} />
           )}
           {activeTab === 'fotos' && <FotosTab trip={trip} permissions={permissions} />}
+          {activeTab === 'despesas' && <ExpensesTab trip={trip} permissions={permissions} />}
           {activeTab === 'historia' && <HistoryTab trip={trip} permissions={permissions} />}
         </View>
       </ScrollView>
@@ -939,7 +941,7 @@ export default function TripDetailScreen() {
 
 // ─── Geral Tab ────────────────────────────────────────────────────────────────
 
-function GeralTab({ trip, permissions, onGoToPlaces, onGoToTransport }: { trip: any; permissions: TripPermissions; onGoToPlaces: () => void; onGoToTransport: () => void }) {
+function GeralTab({ trip, permissions, onGoToPlaces, onGoToTransport, onGoToExpenses }: { trip: any; permissions: TripPermissions; onGoToPlaces: () => void; onGoToTransport: () => void; onGoToExpenses: () => void }) {
   // Aggregate all documents from all sources with source labels
   const allDocs = React.useMemo(() => {
     const docs: any[] = [];
@@ -995,7 +997,7 @@ function GeralTab({ trip, permissions, onGoToPlaces, onGoToTransport }: { trip: 
       <DocumentsBlock tripId={trip.id} documents={allDocs} permissions={permissions} />
 
       {/* Expenses Block */}
-      <ExpensesBlock tripId={trip.id} expenses={trip.expenses} currency={trip.currency} lastExpenseCurrency={trip.lastExpenseCurrency} travelers={trip.travelers || []} permissions={permissions} />
+      <ExpensesSummaryCard tripId={trip.id} expenses={trip.expenses} currency={trip.currency} lastExpenseCurrency={trip.lastExpenseCurrency} travelers={trip.travelers || []} permissions={permissions} onPress={onGoToExpenses} />
 
       {/* Travelers Block */}
       <TravelersBlock tripId={trip.id} travelers={trip.travelers} permissions={permissions} />
@@ -1007,6 +1009,14 @@ function FotosTab({ trip, permissions }: { trip: any; permissions: TripPermissio
   return (
     <View style={{ paddingTop: 4 }}>
       <TripPhotosBlock tripId={trip.id} tripName={trip.name || ''} fullPage permissions={permissions} />
+    </View>
+  );
+}
+
+function ExpensesTab({ trip, permissions }: { trip: any; permissions: TripPermissions }) {
+  return (
+    <View>
+      <ExpensesBlock tripId={trip.id} expenses={trip.expenses} currency={trip.currency} lastExpenseCurrency={trip.lastExpenseCurrency} travelers={trip.travelers || []} permissions={permissions} />
     </View>
   );
 }
