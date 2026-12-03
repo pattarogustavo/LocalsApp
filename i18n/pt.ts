@@ -729,9 +729,12 @@ export const pt = {
       visa: 'Visto',
       insurance: 'Seguro',
       ticket: 'Passagem',
+      reservation: 'Reserva',
       hotel: 'Hotel',
       other: 'Outro',
     },
+    newCategory: 'Nova categoria',
+    newCategoryPlaceholder: 'Nome da categoria',
   },
 
   // ── Photos ───────────────────────────────────────────────────────────────────

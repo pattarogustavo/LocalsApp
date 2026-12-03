@@ -703,9 +703,12 @@ export const es: Translations = {
       visa: 'Visa',
       insurance: 'Seguro',
       ticket: 'Pasaje',
+      reservation: 'Reserva',
       hotel: 'Hotel',
       other: 'Otro',
     },
+    newCategory: 'Nueva categoría',
+    newCategoryPlaceholder: 'Nombre de la categoría',
   },
   photos: {
     title: 'Fotos',

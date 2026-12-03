@@ -29,7 +29,7 @@ import { useAuthStore } from '@/store/auth';
 import { getTripName, formatDate, getCurrencySymbol, getTripCurrencies } from '@/utils/trip-helpers';
 import { toDateLocale } from '@/utils/date-locale';
 import { TransportBlock } from '@/components/trip/transport-block';
-import { DocumentsBlock } from '@/components/trip/documents-block';
+import { DocumentsBlock, DocumentsSummaryCard } from '@/components/trip/documents-block';
 import { ExpensesBlock, ExpensesSummaryCard } from '@/components/trip/expenses-block';
 import { TravelersBlock } from '@/components/trip/travelers-block';
 import { TripCurrencySettingsModal } from '@/components/trip/trip-currency-settings-modal';
@@ -201,7 +201,48 @@ function getHeroImage(trip: any): string {
   return DESTINATION_IMAGES.default;
 }
 
-type TabKey = 'geral' | 'transporte' | 'hospedagem' | 'lugares' | 'fotos' | 'despesas' | 'historia';
+type TabKey = 'geral' | 'transporte' | 'hospedagem' | 'lugares' | 'fotos' | 'despesas' | 'documentos' | 'historia';
+
+// Aggregates documents from all sources (trip-level documents, transport
+// boarding passes/contracts/tickets, accommodation confirmations, place
+// attachments) with source labels — shared by the Geral tab's summary card
+// and the full Documentos tab, so both reflect the exact same set.
+function buildAllDocuments(trip: any): any[] {
+  const docs: any[] = [];
+
+  // Trip-level documents
+  (trip.documents || []).forEach((d: any) => docs.push(d));
+
+  // Transport boarding passes / contracts / tickets
+  (trip.transport || []).forEach((t: any) => {
+    const label = t.flight?.flightNumber || t.leg || 'Transporte';
+    if (t.boardingPassUri) {
+      docs.push({ id: `bp-${t.id}`, name: `Passagem — ${label}`, type: 'image', url: t.boardingPassUri, _source: 'transport' });
+    }
+    if (t.carContractUri) {
+      docs.push({ id: `cc-${t.id}`, name: `Contrato de Carro — ${label}`, type: 'image', url: t.carContractUri, _source: 'transport' });
+    }
+    if (t.trainBusFerry?.ticketDocUri) {
+      docs.push({ id: `tk-${t.id}`, name: `Passagem — ${label}`, type: 'image', url: t.trainBusFerry.ticketDocUri, _source: 'transport' });
+    }
+  });
+
+  // Accommodation confirmations
+  (trip.accommodations || []).forEach((acc: any) => {
+    if (acc.confirmationDocUri) {
+      docs.push({ id: `acc-${acc.id}`, name: `Confirmação — ${acc.name || 'Hotel'}`, type: 'image', url: acc.confirmationDocUri, _source: 'accommodation' });
+    }
+  });
+
+  // Place attachments
+  (trip.places || []).forEach((p: any) => {
+    (p.attachments || []).forEach((att: any) => {
+      docs.push({ ...att, id: `pl-${p.id}-${att.id}`, name: `${att.name} — ${p.name}`, _source: 'place' });
+    });
+  });
+
+  return docs;
+}
 
 // TABS are now built dynamically inside the component using translations
 
@@ -607,6 +648,7 @@ export default function TripDetailScreen() {
     { key: 'lugares', label: t.places.title, icon: 'map' },
     { key: 'fotos', label: t.photos.title, icon: 'images' },
     { key: 'despesas', label: t.expenses.title, icon: 'cash' },
+    { key: 'documentos', label: t.documents.title, icon: 'document-text' },
   ];
   const [showEditDate, setShowEditDate] = useState(false);
   const [showEditDests, setShowEditDests] = useState(false);
@@ -899,7 +941,7 @@ export default function TripDetailScreen() {
 
         {/* Tab Content */}
         <View style={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
-          {activeTab === 'geral' && <GeralTab trip={trip} permissions={permissions} onGoToPlaces={() => setActiveTab('lugares')} onGoToTransport={() => setActiveTab('transporte')} onGoToExpenses={() => setActiveTab('despesas')} />}
+          {activeTab === 'geral' && <GeralTab trip={trip} permissions={permissions} onGoToPlaces={() => setActiveTab('lugares')} onGoToTransport={() => setActiveTab('transporte')} onGoToExpenses={() => setActiveTab('despesas')} onGoToDocuments={() => setActiveTab('documentos')} />}
           {activeTab === 'transporte' && <TransportTab trip={trip} permissions={permissions} />}
           {activeTab === 'hospedagem' && <AccommodationBlock trip={trip} permissions={permissions} />}
           {activeTab === 'lugares' && (
@@ -907,6 +949,7 @@ export default function TripDetailScreen() {
           )}
           {activeTab === 'fotos' && <FotosTab trip={trip} permissions={permissions} />}
           {activeTab === 'despesas' && <ExpensesTab trip={trip} permissions={permissions} />}
+          {activeTab === 'documentos' && <DocumentsTab trip={trip} permissions={permissions} />}
           {activeTab === 'historia' && <HistoryTab trip={trip} permissions={permissions} />}
         </View>
       </ScrollView>
@@ -941,44 +984,11 @@ export default function TripDetailScreen() {
 
 // ─── Geral Tab ────────────────────────────────────────────────────────────────
 
-function GeralTab({ trip, permissions, onGoToPlaces, onGoToTransport, onGoToExpenses }: { trip: any; permissions: TripPermissions; onGoToPlaces: () => void; onGoToTransport: () => void; onGoToExpenses: () => void }) {
-  // Aggregate all documents from all sources with source labels
-  const allDocs = React.useMemo(() => {
-    const docs: any[] = [];
-
-    // Trip-level documents
-    (trip.documents || []).forEach((d: any) => docs.push(d));
-
-    // Transport boarding passes / contracts / tickets
-    (trip.transport || []).forEach((t: any) => {
-      const label = t.flight?.flightNumber || t.leg || 'Transporte';
-      if (t.boardingPassUri) {
-        docs.push({ id: `bp-${t.id}`, name: `Passagem — ${label}`, type: 'image', url: t.boardingPassUri, _source: 'transport' });
-      }
-      if (t.carContractUri) {
-        docs.push({ id: `cc-${t.id}`, name: `Contrato de Carro — ${label}`, type: 'image', url: t.carContractUri, _source: 'transport' });
-      }
-      if (t.trainBusFerry?.ticketDocUri) {
-        docs.push({ id: `tk-${t.id}`, name: `Passagem — ${label}`, type: 'image', url: t.trainBusFerry.ticketDocUri, _source: 'transport' });
-      }
-    });
-
-    // Accommodation confirmations
-    (trip.accommodations || []).forEach((acc: any) => {
-      if (acc.confirmationDocUri) {
-        docs.push({ id: `acc-${acc.id}`, name: `Confirmação — ${acc.name || 'Hotel'}`, type: 'image', url: acc.confirmationDocUri, _source: 'accommodation' });
-      }
-    });
-
-    // Place attachments
-    (trip.places || []).forEach((p: any) => {
-      (p.attachments || []).forEach((att: any) => {
-        docs.push({ ...att, id: `pl-${p.id}-${att.id}`, name: `${att.name} — ${p.name}`, _source: 'place' });
-      });
-    });
-
-    return docs;
-  }, [trip.documents, trip.transport, trip.accommodations, trip.places]);
+function GeralTab({ trip, permissions, onGoToPlaces, onGoToTransport, onGoToExpenses, onGoToDocuments }: { trip: any; permissions: TripPermissions; onGoToPlaces: () => void; onGoToTransport: () => void; onGoToExpenses: () => void; onGoToDocuments: () => void }) {
+  const allDocs = React.useMemo(
+    () => buildAllDocuments(trip),
+    [trip.documents, trip.transport, trip.accommodations, trip.places]
+  );
 
   return (
     <View>
@@ -993,8 +1003,8 @@ function GeralTab({ trip, permissions, onGoToPlaces, onGoToTransport, onGoToExpe
       {/* Itinerary Block (AI Day-by-Day) */}
       <ItineraryBlock trip={trip} permissions={permissions} onGoToPlaces={onGoToPlaces} />
 
-      {/* Documents Block — aggregated from all sources */}
-      <DocumentsBlock tripId={trip.id} documents={allDocs} permissions={permissions} />
+      {/* Documents Summary Card — counts per category, aggregated from all sources */}
+      <DocumentsSummaryCard tripId={trip.id} documents={allDocs} permissions={permissions} onPress={onGoToDocuments} />
 
       {/* Expenses Block */}
       <ExpensesSummaryCard tripId={trip.id} expenses={trip.expenses} currency={trip.currency} lastExpenseCurrency={trip.lastExpenseCurrency} travelers={trip.travelers || []} permissions={permissions} onPress={onGoToExpenses} />
@@ -1017,6 +1027,18 @@ function ExpensesTab({ trip, permissions }: { trip: any; permissions: TripPermis
   return (
     <View>
       <ExpensesBlock tripId={trip.id} expenses={trip.expenses} currency={trip.currency} lastExpenseCurrency={trip.lastExpenseCurrency} travelers={trip.travelers || []} permissions={permissions} />
+    </View>
+  );
+}
+
+function DocumentsTab({ trip, permissions }: { trip: any; permissions: TripPermissions }) {
+  const allDocs = React.useMemo(
+    () => buildAllDocuments(trip),
+    [trip.documents, trip.transport, trip.accommodations, trip.places]
+  );
+  return (
+    <View>
+      <DocumentsBlock tripId={trip.id} documents={allDocs} permissions={permissions} />
     </View>
   );
 }

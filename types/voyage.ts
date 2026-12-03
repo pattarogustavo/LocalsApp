@@ -158,7 +158,8 @@ export interface UpsertPlaceInput {
 export interface Document {
   id: string;
   name: string;
-  type: 'passport' | 'visa' | 'ticket' | 'reservation' | 'insurance' | 'other';
+  /** One of the built-in categories ('passport' | 'visa' | 'ticket' | 'reservation' | 'insurance' | 'other'), or any custom category name the user typed when adding the document. */
+  type: string;
   url?: string;
   expiryDate?: string;
 }

@@ -714,9 +714,12 @@ export const de: Translations = {
       visa: 'Visum',
       insurance: 'Versicherung',
       ticket: 'Ticket',
+      reservation: 'Reservierung',
       hotel: 'Hotel',
       other: 'Sonstiges',
     },
+    newCategory: 'Neue Kategorie',
+    newCategoryPlaceholder: 'Name der Kategorie',
   },
 
   photos: {
