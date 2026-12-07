@@ -34,8 +34,7 @@ interface CoverPickerSheetProps {
   destinationName: string;
   country?: string;
   countryCode?: string;
-  lat?: number;
-  lng?: number;
+  placeId?: string;
   hasCustomCover: boolean;
   onPickCandidate: (candidate: CoverCandidate) => void;
   onOpenCamera: () => void;
@@ -49,8 +48,7 @@ export function CoverPickerSheet({
   destinationName,
   country,
   countryCode,
-  lat,
-  lng,
+  placeId,
   hasCustomCover,
   onPickCandidate,
   onOpenCamera,
@@ -64,7 +62,7 @@ export function CoverPickerSheet({
   const language = useAuthStore((s) => s.preferredLanguage);
 
   const suggestionsQuery = trpc.places.getCoverSuggestions.useQuery(
-    { destinationName, country, countryCode, lat, lng, language },
+    { destinationName, country, countryCode, placeId, language },
     { enabled: visible && !!destinationName, staleTime: 1000 * 60 * 60 }
   );
 

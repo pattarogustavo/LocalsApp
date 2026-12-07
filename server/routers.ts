@@ -32,7 +32,6 @@ import {
 } from "./cache";
 
 import { GOOGLE_PLACES_KEY, mapToGoogleLanguage, fetchCuratedPlaceDetails, resolvePlacesLocationBias, resolveLocalLanguageForCountry, type CoverCandidate } from "./google-places";
-import { fetchUnsplashPhoto } from "./unsplash";
 import {
   buildDestinationKey,
   getStoredDestinationCover,
@@ -40,7 +39,6 @@ import {
   getDestinationCoverPool,
   upsertDestinationCover,
   trackCoverSelection,
-  scenicFallbackTerm,
 } from "./destination-covers";
 import * as catalog from "./catalog";
 import { fetchRates } from "./exchange-rates";
@@ -2079,32 +2077,22 @@ Responda APENAS com JSON válido neste formato exato:
             destinationKey,
             localCityName: localPlaceName,
             localCountryName,
-            lat,
-            lng,
+            countryCode,
+            placeId: input.placeId,
             language: input.language,
             debugSteps,
           });
 
-          // 1a. Unsplash, only when there are at least 3 relevant results.
-          if (pool.unsplash.length >= 3) {
+          // 1. Unsplash — city first, region/country term if the city had nothing (see getDestinationCoverPool).
+          if (pool.unsplash.length > 0) {
             imageUrl = pool.unsplash[0].url;
             imageAttribution = pool.unsplash[0].attribution;
-            debugSteps.push("unsplash: used (>=3 relevant results)");
-          }
-
-          // 1b. Google tourist-attraction photos (landscape, >=1600px).
-          if (!imageUrl && pool.google.length > 0) {
+            debugSteps.push("unsplash: used");
+          } else if (pool.google.length > 0) {
+            // 2. Google, only when Unsplash returned nothing at all.
             imageUrl = pool.google[0].url;
             imageAttribution = pool.google[0].attribution;
-            debugSteps.push("google-attractions: used");
-          }
-
-          // 1c. Last resort: Unsplash with the region/country instead of the city.
-          if (!imageUrl) {
-            const fallbackTerm = scenicFallbackTerm(countryCode, localCountryName || country);
-            imageUrl = await fetchUnsplashPhoto(fallbackTerm, undefined, debugSteps);
-            if (imageUrl) imageAttribution = { name: "Unsplash" };
-            debugSteps.push(imageUrl ? `unsplash: fallback term "${fallbackTerm}" used` : "unsplash: fallback term had no usable result");
+            debugSteps.push("google: used (unsplash had nothing)");
           }
         }
 
@@ -2192,18 +2180,19 @@ Responda APENAS com JSON válido neste formato exato:
       }),
 
     /**
-     * 6-8 cover-photo candidates for the cover picker sheet (camera icon on
-     * a trip's cover), combining the same Unsplash + Google tourist-
-     * attraction pool used for automatic selection — cached per destination,
-     * so opening the sheet repeatedly costs nothing beyond the first time.
+     * 3 cover-photo suggestions for the cover picker sheet (camera icon on a
+     * trip's cover) — always Unsplash, unless Unsplash has NOTHING at all
+     * for the destination, in which case the destination's own Google Place
+     * photos are offered instead. Cached per destination (see
+     * getDestinationCoverPool), so opening the sheet repeatedly costs
+     * nothing beyond the first time.
      */
     getCoverSuggestions: publicProcedure
       .input(z.object({
         destinationName: z.string().min(1),
         country: z.string().optional(),
         countryCode: z.string().optional(),
-        lat: z.number().optional(),
-        lng: z.number().optional(),
+        placeId: z.string().optional(),
         language: z.string().optional(),
       }))
       .query(async ({ input }) => {
@@ -2213,18 +2202,14 @@ Responda APENAS com JSON válido neste formato exato:
           destinationKey,
           localCityName: input.destinationName,
           localCountryName: input.country,
-          lat: input.lat,
-          lng: input.lng,
+          countryCode: input.countryCode,
+          placeId: input.placeId,
           language: input.language,
           debugSteps,
         });
-        // Interleave sources so the sheet isn't dominated by just one provider, capped at 8.
-        const candidates: CoverCandidate[] = [];
-        const max = Math.max(pool.unsplash.length, pool.google.length);
-        for (let i = 0; i < max && candidates.length < 8; i++) {
-          if (pool.unsplash[i]) candidates.push(pool.unsplash[i]);
-          if (candidates.length < 8 && pool.google[i]) candidates.push(pool.google[i]);
-        }
+        const candidates: CoverCandidate[] = pool.unsplash.length > 0
+          ? pool.unsplash.slice(0, 3)
+          : pool.google.slice(0, 3);
         return { candidates, destinationKey };
       }),
 

@@ -987,8 +987,7 @@ export default function TripDetailScreen() {
         destinationName={trip.destinations?.[0]?.name || ''}
         country={trip.destinations?.[0]?.country}
         countryCode={trip.destinations?.[0]?.countryCode}
-        lat={trip.destinations?.[0]?.lat}
-        lng={trip.destinations?.[0]?.lng}
+        placeId={trip.destinations?.[0]?.placeId}
         hasCustomCover={!!trip.coverImageUrl}
         onPickCandidate={handlePickCoverCandidate}
         onOpenCamera={() => { setShowCoverPicker(false); handleOpenCamera(); }}

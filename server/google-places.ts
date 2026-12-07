@@ -219,10 +219,6 @@ export function parseGoogleAttribution(html: string | undefined): { name: string
   return { name: plain || "Google" };
 }
 
-/** How many of Google's own tourist-attraction results (Nearby Search, already prominence-ranked) to consider when building the cover photo pool — bounds the whole flow to exactly 1 Nearby Search call. */
-const COVER_ATTRACTION_PLACES_WINDOW = 6;
-/** Of the attractions' pooled photos, how many we actually resolve to a real photo URL (each resolution is its own billed Places Photo call) — the real cost cap for the whole cover-candidate flow. */
-const MAX_GOOGLE_COVER_CANDIDATES = 6;
 /** A photo narrower than this is rejected as a cover candidate regardless of source. */
 const MIN_COVER_PHOTO_WIDTH = 1600;
 
@@ -233,87 +229,63 @@ interface RawGooglePhoto {
   html_attributions?: string[];
 }
 
+/** When Unsplash has nothing at all for a destination, how many of the fallback Google photos to resolve/offer. */
+const GOOGLE_COVER_FALLBACK_LIMIT = 3;
+
 /**
- * Nearby-Search for the destination's main tourist attractions and pool their
- * photos (Nearby Search already returns each place's `photos` array —
- * reference/width/height/attribution — with no extra Place Details call
- * needed). Filters to landscape + >=1600px wide. Returns RAW candidates
- * (photo_reference, not yet resolved to a URL) — exactly ONE Google network
- * call total for this step, regardless of how many places/photos it finds.
+ * Fallback-only cover source: the destination's OWN Place Details photos
+ * (never tourist-attraction/Nearby Search results — that extra search was
+ * removed to avoid needless Google cost and mostly-irrelevant results).
+ * Only ever called when Unsplash returned nothing at all for the
+ * destination (neither the city nor the region/country term) — one Place
+ * Details call (fields=photos), resolved up to GOOGLE_COVER_FALLBACK_LIMIT.
  */
-async function fetchAttractionRawPhotos(
-  lat: number,
-  lng: number,
+export async function fetchGoogleCoverCandidates(
+  placeId: string | undefined,
   language: string | undefined,
   debugSteps: string[],
-): Promise<{ placeId: string; photo: RawGooglePhoto }[]> {
-  if (!GOOGLE_PLACES_KEY) return [];
+): Promise<CoverCandidate[]> {
+  if (!GOOGLE_PLACES_KEY || !placeId) return [];
   try {
-    const url = new URL("https://maps.googleapis.com/maps/api/place/nearbysearch/json");
-    url.searchParams.set("location", `${lat},${lng}`);
-    url.searchParams.set("radius", "15000");
-    url.searchParams.set("type", "tourist_attraction");
+    const url = new URL("https://maps.googleapis.com/maps/api/place/details/json");
+    url.searchParams.set("place_id", placeId);
+    url.searchParams.set("fields", "photos");
     url.searchParams.set("language", mapToGoogleLanguage(language));
     url.searchParams.set("key", GOOGLE_PLACES_KEY);
     const res = await fetch(url.toString());
     const data = (await res.json()) as any;
-    if (data.status !== "OK" && data.status !== "ZERO_RESULTS") {
-      debugSteps.push(`google-attractions: nearby search failed (${data.status})`);
+    if (data.status !== "OK") {
+      debugSteps.push(`google-fallback: place details failed (${data.status})`);
       return [];
     }
-    const places: any[] = (data.results || []).slice(0, COVER_ATTRACTION_PLACES_WINDOW);
-    const pool: { placeId: string; photo: RawGooglePhoto }[] = [];
-    for (const place of places) {
-      const photos: RawGooglePhoto[] = (place.photos || []).slice(0, 2);
-      for (const photo of photos) {
-        if (!photo.photo_reference) continue;
-        const landscape = (photo.width || 0) > (photo.height || 0);
-        const wideEnough = (photo.width || 0) >= MIN_COVER_PHOTO_WIDTH;
-        if (!landscape || !wideEnough) continue;
-        pool.push({ placeId: place.place_id, photo });
-      }
-    }
-    debugSteps.push(`google-attractions: ${places.length} attraction(s), ${pool.length} candidate photo(s) passed the filter`);
-    return pool;
+    const photos: RawGooglePhoto[] = data.result?.photos || [];
+    const usable = photos
+      .filter((p) => (p.width || 0) > (p.height || 0) && (p.width || 0) >= MIN_COVER_PHOTO_WIDTH)
+      .slice(0, GOOGLE_COVER_FALLBACK_LIMIT);
+    const resolved = await Promise.all(
+      usable.map(async (photo, i) => {
+        const url = await resolveGooglePhotoUrl(photo.photo_reference);
+        if (!url) return null;
+        const candidate: CoverCandidate = {
+          id: `google:${placeId}:${i}`,
+          url,
+          source: "google",
+          width: photo.width,
+          height: photo.height,
+          attribution: parseGoogleAttribution(photo.html_attributions?.[0]),
+          google: { placeId, photoReference: photo.photo_reference },
+        };
+        return candidate;
+      }),
+    );
+    const candidates = resolved.filter((c): c is CoverCandidate => c != null);
+    debugSteps.push(`google-fallback: ${photos.length} place photo(s), ${candidates.length} usable`);
+    return candidates;
   } catch (err) {
-    console.error("[google-places] attraction photo search failed:", err);
-    debugSteps.push("google-attractions: request failed");
+    console.error(`[google-places] fallback cover photo fetch failed for place_id=${placeId}:`, err);
+    debugSteps.push("google-fallback: request failed");
     return [];
   }
-}
-
-/**
- * Builds the resolved Google cover-candidate pool for a destination:
- * tourist-attraction photos (landscape, >=1600px), resolved to actual photo
- * URLs — capped at MAX_GOOGLE_COVER_CANDIDATES resolutions (the only other
- * billed Google calls in this flow, beyond the single Nearby Search above).
- */
-export async function fetchGoogleCoverCandidates(
-  lat: number | undefined,
-  lng: number | undefined,
-  language: string | undefined,
-  debugSteps: string[],
-): Promise<CoverCandidate[]> {
-  if (lat == null || lng == null) return [];
-  const raw = await fetchAttractionRawPhotos(lat, lng, language, debugSteps);
-  const toResolve = raw.slice(0, MAX_GOOGLE_COVER_CANDIDATES);
-  const resolved = await Promise.all(
-    toResolve.map(async ({ placeId, photo }, i) => {
-      const url = await resolveGooglePhotoUrl(photo.photo_reference);
-      if (!url) return null;
-      const candidate: CoverCandidate = {
-        id: `google:${placeId}:${i}`,
-        url,
-        source: "google",
-        width: photo.width,
-        height: photo.height,
-        attribution: parseGoogleAttribution(photo.html_attributions?.[0]),
-        google: { placeId, photoReference: photo.photo_reference },
-      };
-      return candidate;
-    }),
-  );
-  return resolved.filter((c): c is CoverCandidate => c != null);
 }
 
 /**

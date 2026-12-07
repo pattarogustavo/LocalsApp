@@ -163,18 +163,22 @@ export async function trackCoverSelection(candidate: CoverCandidate): Promise<vo
 
 /**
  * Builds (or returns the cached) full candidate pool for a destination:
- * Unsplash's relevant+usable results, and Google's tourist-attraction
- * photos. Cached per destinationKey for COVER_CANDIDATES_CACHE_TTL_MS, so
- * this is the ONLY place that spends Google/Unsplash calls on the "rich"
- * pool — repeated lookups (auto-selection for other users, re-opening the
- * picker sheet) are free until the cache entry expires.
+ * Unsplash ONLY (city first, then the region/country scenic term if the
+ * city had nothing) — Google is a last resort, used only when Unsplash
+ * returns NOTHING at all for the destination, and even then it's just the
+ * destination's own Place Details photos (no tourist-attraction search:
+ * that extra Google cost was removed as it produced irrelevant results).
+ * Cached per destinationKey for COVER_CANDIDATES_CACHE_TTL_MS, so this is
+ * the ONLY place that spends Google/Unsplash calls on the "rich" pool —
+ * repeated lookups (auto-selection for other users, re-opening the picker
+ * sheet) are free until the cache entry expires.
  */
 export async function getDestinationCoverPool(params: {
   destinationKey: string;
   localCityName: string;
   localCountryName: string | undefined;
-  lat?: number;
-  lng?: number;
+  countryCode?: string;
+  placeId?: string;
   language?: string;
   debugSteps: string[];
 }): Promise<{ unsplash: CoverCandidate[]; google: CoverCandidate[] }> {
@@ -184,10 +188,17 @@ export async function getDestinationCoverPool(params: {
     return cached;
   }
 
-  const [unsplash, google] = await Promise.all([
-    fetchUnsplashCoverPool(params.localCityName, params.localCountryName, params.debugSteps),
-    fetchGoogleCoverCandidates(params.lat, params.lng, params.language, params.debugSteps),
-  ]);
+  let unsplash = await fetchUnsplashCoverPool(params.localCityName, params.localCountryName, params.debugSteps);
+  if (unsplash.length === 0) {
+    const fallbackTerm = scenicFallbackTerm(params.countryCode, params.localCountryName || params.localCityName);
+    unsplash = await fetchUnsplashCoverPool(fallbackTerm, undefined, params.debugSteps);
+    if (unsplash.length > 0) params.debugSteps.push(`unsplash: used region/country fallback term "${fallbackTerm}"`);
+  }
+
+  const google = unsplash.length === 0
+    ? await fetchGoogleCoverCandidates(params.placeId, params.language, params.debugSteps)
+    : [];
+
   const pool = { unsplash, google };
   coverCandidatesCache.set(params.destinationKey, pool, COVER_CANDIDATES_CACHE_TTL_MS);
   return pool;
