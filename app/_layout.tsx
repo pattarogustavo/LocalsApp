@@ -97,10 +97,6 @@ function AuthGuard() {
     if (!initialized) return;
 
     const inAuthGroup = segments[0] === 'auth';
-    // Lets an already-logged-in user revisit the onboarding screen (e.g. from
-    // Profile's "Ver introdução novamente") without being bounced straight
-    // back to the tabs by the redirect below.
-    const onOnboarding = inAuthGroup && (segments[1] as string) === 'onboarding';
     const onChooseUsername = (segments[0] as string) === 'choose-username';
     // `username === null` means the server has actually confirmed there
     // isn't one (pre-existing account, from before this field existed) —
@@ -111,7 +107,7 @@ function AuthGuard() {
     if (!user && !inAuthGroup) {
       // Not logged in, redirect to onboarding
       router.replace('/auth/onboarding' as any);
-    } else if (user && inAuthGroup && !onOnboarding) {
+    } else if (user && inAuthGroup) {
       // Already logged in, redirect to main app
       router.replace('/(tabs)');
     } else if (needsUsername && !onChooseUsername) {

@@ -889,7 +889,7 @@ export default function ProfileScreen() {
             <TouchableOpacity
               style={styles.menuRow}
               activeOpacity={0.7}
-              onPress={() => router.push('/auth/onboarding' as any)}
+              onPress={() => router.push('/welcome-offer' as any)}
             >
               <View style={styles.menuIconBg}>
                 <Ionicons name="compass-outline" size={16} color={withAlpha(colors.foreground, 0.6)} />
