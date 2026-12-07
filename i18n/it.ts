@@ -820,6 +820,7 @@ export const it: Translations = {
     help: 'Aiuto & FAQ',
     contact: 'Contatto',
     rate: "Valuta l'app",
+    viewOnboarding: "Rivedi l'introduzione",
     account: 'Account',
     logout: 'Esci',
     logoutConfirmTitle: 'Esci',

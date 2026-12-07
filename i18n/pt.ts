@@ -838,6 +838,7 @@ export const pt = {
     help: 'Ajuda & FAQ',
     contact: 'Contato',
     rate: 'Avaliar o app',
+    viewOnboarding: 'Ver introdução novamente',
     account: 'Conta',
     logout: 'Sair',
     logoutConfirmTitle: 'Sair',

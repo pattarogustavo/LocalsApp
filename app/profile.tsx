@@ -870,7 +870,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.menuRow}
+              style={[styles.menuRow, styles.menuRowBorder]}
               activeOpacity={0.7}
               onPress={() => {
                 const storeUrl = Platform.OS === 'ios'
@@ -883,6 +883,18 @@ export default function ProfileScreen() {
                 <Ionicons name="star-outline" size={16} color={withAlpha(colors.foreground, 0.6)} />
               </View>
               <Text style={styles.menuLabel}>{t.profile.rate}</Text>
+              <Ionicons name="chevron-forward" size={14} color={withAlpha(colors.foreground, 0.25)} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuRow}
+              activeOpacity={0.7}
+              onPress={() => router.push('/auth/onboarding' as any)}
+            >
+              <View style={styles.menuIconBg}>
+                <Ionicons name="compass-outline" size={16} color={withAlpha(colors.foreground, 0.6)} />
+              </View>
+              <Text style={styles.menuLabel}>{t.profile.viewOnboarding}</Text>
               <Ionicons name="chevron-forward" size={14} color={withAlpha(colors.foreground, 0.25)} />
             </TouchableOpacity>
           </View>

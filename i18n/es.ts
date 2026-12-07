@@ -807,6 +807,7 @@ export const es: Translations = {
     help: 'Ayuda y FAQ',
     contact: 'Contacto',
     rate: 'Calificar la app',
+    viewOnboarding: 'Ver introducción de nuevo',
     account: 'Cuenta',
     logout: 'Cerrar sesión',
     logoutConfirmTitle: 'Cerrar sesión',
