@@ -220,6 +220,12 @@ export const es: Translations = {
     coverMenuRevertOriginal: 'Volver a la imagen original',
     coverMenuOpenCamera: 'Abrir la cámara',
     coverMenuChooseGallery: 'Elegir de la galería',
+    coverPickerTitle: 'Elige una foto de portada',
+    coverPickerSuggestions: 'Sugerencias',
+    coverPickerUseMyPhoto: 'Usar mi propia foto',
+    coverPickerLoading: 'Cargando sugerencias…',
+    coverPickerEmpty: 'No hay sugerencias disponibles ahora',
+    coverPickerPhotoBy: 'Foto de {name}',
   },
   itinerary: {
     title: 'Itinerario',

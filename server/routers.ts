@@ -31,8 +31,17 @@ import {
   AI_DESTINATION_INFO_CACHE_TTL_MS,
 } from "./cache";
 
-import { GOOGLE_PLACES_KEY, mapToGoogleLanguage, pickBestGooglePhoto, resolveGooglePhotoUrl, fetchCuratedPlaceDetails, resolvePlacesLocationBias, resolveLocalLanguageForCountry } from "./google-places";
+import { GOOGLE_PLACES_KEY, mapToGoogleLanguage, fetchCuratedPlaceDetails, resolvePlacesLocationBias, resolveLocalLanguageForCountry, type CoverCandidate } from "./google-places";
 import { fetchUnsplashPhoto } from "./unsplash";
+import {
+  buildDestinationKey,
+  getStoredDestinationCover,
+  resolveStoredCover,
+  getDestinationCoverPool,
+  upsertDestinationCover,
+  trackCoverSelection,
+  scenicFallbackTerm,
+} from "./destination-covers";
 import * as catalog from "./catalog";
 import { fetchRates } from "./exchange-rates";
 import { checkRateLimit } from "./rate-limit";
@@ -2048,33 +2057,67 @@ Responda APENAS com JSON válido neste formato exato:
 
         const debugSteps: string[] = [];
         let imageUrl: string | undefined;
+        let imageAttribution: { name: string; url?: string } | undefined;
 
-        // 1. Unsplash first, using the destination's LOCAL-language name — never the UI-display name.
-        imageUrl = await fetchUnsplashPhoto(localPlaceName, localCountryName, debugSteps);
-        debugSteps.push(imageUrl ? "unsplash: found" : "unsplash: no results");
+        const destinationKey = buildDestinationKey(localPlaceName, countryCode);
 
-        // 2. Curated Google Places photo for the specific place_id, only if Unsplash has nothing.
-        if (!imageUrl) {
-          const bestPhotoRef = pickBestGooglePhoto(result?.photos);
-          if (bestPhotoRef) {
-            imageUrl = await resolveGooglePhotoUrl(bestPhotoRef);
+        // 0. The community-chosen default for this exact destination, if any —
+        //    set by a previous user picking a cover from the picker sheet.
+        //    No Unsplash/Google calls at all when this hits.
+        const storedCover = await getStoredDestinationCover(destinationKey);
+        if (storedCover) {
+          const resolved = await resolveStoredCover(storedCover, input.language);
+          if (resolved) {
+            imageUrl = resolved.url;
+            imageAttribution = resolved.attribution;
+            debugSteps.push(`destination-cover: found (${storedCover.source})`);
           }
-          debugSteps.push(imageUrl ? "google-place: found" : "google-place: no photo");
         }
 
-        // 3. Nothing found — leave imageUrl undefined; the client falls back to its default photo.
+        if (!imageUrl) {
+          const pool = await getDestinationCoverPool({
+            destinationKey,
+            localCityName: localPlaceName,
+            localCountryName,
+            lat,
+            lng,
+            language: input.language,
+            debugSteps,
+          });
+
+          // 1a. Unsplash, only when there are at least 3 relevant results.
+          if (pool.unsplash.length >= 3) {
+            imageUrl = pool.unsplash[0].url;
+            imageAttribution = pool.unsplash[0].attribution;
+            debugSteps.push("unsplash: used (>=3 relevant results)");
+          }
+
+          // 1b. Google tourist-attraction photos (landscape, >=1600px).
+          if (!imageUrl && pool.google.length > 0) {
+            imageUrl = pool.google[0].url;
+            imageAttribution = pool.google[0].attribution;
+            debugSteps.push("google-attractions: used");
+          }
+
+          // 1c. Last resort: Unsplash with the region/country instead of the city.
+          if (!imageUrl) {
+            const fallbackTerm = scenicFallbackTerm(countryCode, localCountryName || country);
+            imageUrl = await fetchUnsplashPhoto(fallbackTerm, undefined, debugSteps);
+            if (imageUrl) imageAttribution = { name: "Unsplash" };
+            debugSteps.push(imageUrl ? `unsplash: fallback term "${fallbackTerm}" used` : "unsplash: fallback term had no usable result");
+          }
+        }
+
+        // Nothing found at all — leave imageUrl undefined; the client falls back to its default photo.
         if (!imageUrl) {
           debugSteps.push("default: no photo found, app fallback applies");
-        }
-
-        if (!imageUrl) {
           console.warn(`[places.details] no photo found for "${localPlaceName}" (${localCountryName}), place_id=${input.placeId}`, debugSteps);
         } else {
           console.log(`[places.details] photo resolution steps for "${localPlaceName}":`, debugSteps);
         }
 
         const address = result?.formatted_address || "";
-        return { lat, lng, imageUrl, name: placeName, country, address };
+        return { lat, lng, imageUrl, imageAttribution, name: placeName, country, countryCode, address };
       }),
 
     /**
@@ -2146,6 +2189,74 @@ Responda APENAS com JSON válido neste formato exato:
         } catch {
           return { places: [] };
         }
+      }),
+
+    /**
+     * 6-8 cover-photo candidates for the cover picker sheet (camera icon on
+     * a trip's cover), combining the same Unsplash + Google tourist-
+     * attraction pool used for automatic selection — cached per destination,
+     * so opening the sheet repeatedly costs nothing beyond the first time.
+     */
+    getCoverSuggestions: publicProcedure
+      .input(z.object({
+        destinationName: z.string().min(1),
+        country: z.string().optional(),
+        countryCode: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
+        language: z.string().optional(),
+      }))
+      .query(async ({ input }) => {
+        const debugSteps: string[] = [];
+        const destinationKey = buildDestinationKey(input.destinationName, input.countryCode);
+        const pool = await getDestinationCoverPool({
+          destinationKey,
+          localCityName: input.destinationName,
+          localCountryName: input.country,
+          lat: input.lat,
+          lng: input.lng,
+          language: input.language,
+          debugSteps,
+        });
+        // Interleave sources so the sheet isn't dominated by just one provider, capped at 8.
+        const candidates: CoverCandidate[] = [];
+        const max = Math.max(pool.unsplash.length, pool.google.length);
+        for (let i = 0; i < max && candidates.length < 8; i++) {
+          if (pool.unsplash[i]) candidates.push(pool.unsplash[i]);
+          if (candidates.length < 8 && pool.google[i]) candidates.push(pool.google[i]);
+        }
+        return { candidates, destinationKey };
+      }),
+
+    /**
+     * Records the cover a user picked for a destination. Only Unsplash/
+     * Google candidates (identified by `candidate`) ever land in
+     * destination_covers, becoming the suggested default for every future
+     * trip to that same destination — a gallery/camera photo never calls
+     * this, it's set directly as that trip's own coverImageUrl instead.
+     */
+    chooseCover: publicProcedure
+      .input(z.object({
+        destinationName: z.string().min(1),
+        countryCode: z.string().optional(),
+        candidate: z.object({
+          id: z.string(),
+          url: z.string(),
+          source: z.enum(["unsplash", "google"]),
+          width: z.number().optional(),
+          height: z.number().optional(),
+          attribution: z.object({ name: z.string(), url: z.string().optional() }),
+          unsplash: z.object({ photoId: z.string(), downloadLocation: z.string() }).optional(),
+          google: z.object({ placeId: z.string(), photoReference: z.string() }).optional(),
+        }),
+      }))
+      .mutation(async ({ input }) => {
+        const destinationKey = buildDestinationKey(input.destinationName, input.countryCode);
+        await Promise.all([
+          upsertDestinationCover(destinationKey, input.candidate),
+          trackCoverSelection(input.candidate),
+        ]);
+        return { ok: true };
       }),
 
     /**

@@ -227,6 +227,12 @@ export const pt = {
     coverMenuRevertOriginal: 'Voltar à imagem original',
     coverMenuOpenCamera: 'Abrir a câmera',
     coverMenuChooseGallery: 'Escolher da galeria',
+    coverPickerTitle: 'Escolha uma foto de capa',
+    coverPickerSuggestions: 'Sugestões',
+    coverPickerUseMyPhoto: 'Usar foto minha',
+    coverPickerLoading: 'Carregando sugestões…',
+    coverPickerEmpty: 'Nenhuma sugestão disponível agora',
+    coverPickerPhotoBy: 'Foto de {name}',
   },
 
   // ── Itinerary ───────────────────────────────────────────────────────────────

@@ -48,9 +48,12 @@ export class LruTtlCache<V> {
 
 export const AI_SUGGEST_PLACES_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24h
 export const AI_DESTINATION_INFO_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+/** Cover-photo candidate pool (Unsplash + Google) per destination — long TTL since the underlying search results rarely change, and this is what bounds the number of Google Places calls per destination. */
+export const COVER_CANDIDATES_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
 
 export const suggestPlacesCache = new LruTtlCache<unknown>(300);
 export const destinationInfoCache = new LruTtlCache<unknown>(300);
+export const coverCandidatesCache = new LruTtlCache<unknown>(500);
 
 /** Lowercases/trims/collapses-whitespace so near-identical inputs share a cache key. */
 export function normalizeCacheKeyPart(value: string | undefined | null): string {

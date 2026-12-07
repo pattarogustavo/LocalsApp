@@ -7,6 +7,8 @@
  * Unsplash integration — no new provider, no new credentials.
  */
 
+import type { CoverCandidate } from "./google-places";
+
 export const UNSPLASH_ACCESS_KEY = process.env.UNSPLASH_ACCESS_KEY || "";
 
 // Terms expected in the caption of a photo that actually depicts a place/city,
@@ -32,9 +34,14 @@ export function buildUnsplashQuery(localCityName: string, localCountryName: stri
 }
 
 export interface UnsplashSearchResult {
+  id?: string;
   alt_description?: string | null;
   description?: string | null;
+  width?: number;
+  height?: number;
   urls?: { regular?: string };
+  links?: { download_location?: string };
+  user?: { name?: string; links?: { html?: string } };
 }
 
 /** A photo is only usable as a cover if Unsplash actually returned a renderable image URL for it. */
@@ -72,6 +79,79 @@ export function pickUsableUnsplashResult(
   if (second && isUsableUnsplashResult(second)) return second.urls!.regular;
 
   return undefined;
+}
+
+/** How many raw Unsplash results to request when building the cover-candidate pool (one single search call). */
+const UNSPLASH_COVER_POOL_PER_PAGE = 8;
+
+/**
+ * Builds the full relevant+usable Unsplash candidate pool for a destination
+ * (one search call, already ranked by Unsplash's own relevance) — used both
+ * to decide whether the ">=3 relevant results" bar for tier (a) auto-
+ * selection is met, and to populate the cover-picker sheet's Unsplash
+ * options. Each candidate carries the photographer credit (name + profile
+ * link) and the `download_location` endpoint Unsplash's API guidelines
+ * require pinging when a photo is actually put to use.
+ */
+export async function fetchUnsplashCoverPool(
+  localCityName: string,
+  localCountryName: string | undefined,
+  debugSteps: string[],
+): Promise<CoverCandidate[]> {
+  if (!UNSPLASH_ACCESS_KEY || !localCityName) return [];
+  try {
+    const query = buildUnsplashQuery(localCityName, localCountryName);
+    const url = new URL("https://api.unsplash.com/search/photos");
+    url.searchParams.set("query", query);
+    url.searchParams.set("per_page", String(UNSPLASH_COVER_POOL_PER_PAGE));
+    url.searchParams.set("orientation", "landscape");
+    const res = await fetch(url.toString(), {
+      headers: { Authorization: `Client-ID ${UNSPLASH_ACCESS_KEY}` },
+    });
+    const data = (await res.json()) as any;
+    const results: UnsplashSearchResult[] = data?.results || [];
+    const candidates: CoverCandidate[] = results
+      .filter((r) => {
+        const caption = (r?.alt_description || r?.description || "").toLowerCase();
+        return UNSPLASH_PLACE_RELEVANCE_TERMS.some((term) => caption.includes(term)) && isUsableUnsplashResult(r);
+      })
+      .map((r) => ({
+        id: `unsplash:${r.id}`,
+        url: r.urls!.regular!,
+        source: "unsplash" as const,
+        width: r.width,
+        height: r.height,
+        attribution: {
+          name: r.user?.name || "Unsplash",
+          url: r.user?.links?.html ? `${r.user.links.html}?utm_source=TheLocals&utm_medium=referral` : undefined,
+        },
+        unsplash: r.id && r.links?.download_location
+          ? { photoId: r.id, downloadLocation: r.links.download_location }
+          : undefined,
+      }));
+    debugSteps.push(`unsplash: ${results.length} raw result(s), ${candidates.length} relevant+usable`);
+    return candidates;
+  } catch (unsplashErr) {
+    console.error(`[unsplash] cover pool search failed for "${localCityName}":`, unsplashErr);
+    debugSteps.push("unsplash: pool request failed");
+    return [];
+  }
+}
+
+/**
+ * Pings Unsplash's required `download_location` endpoint when a photo is
+ * actually selected as a cover — per the Unsplash API Guidelines, this must
+ * be called whenever a photo's result is "downloaded"/put to use, separate
+ * from just displaying/hotlinking the `regular` URL. Fire-and-forget: never
+ * blocks or fails the cover-selection flow.
+ */
+export async function trackUnsplashDownload(downloadLocation: string): Promise<void> {
+  if (!UNSPLASH_ACCESS_KEY || !downloadLocation) return;
+  try {
+    await fetch(downloadLocation, { headers: { Authorization: `Client-ID ${UNSPLASH_ACCESS_KEY}` } });
+  } catch (err) {
+    console.error("[unsplash] download tracking ping failed:", err);
+  }
 }
 
 /**

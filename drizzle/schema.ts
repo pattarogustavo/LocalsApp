@@ -234,5 +234,41 @@ export const freeAiUsage = pgTable("free_ai_usage", {
   itineraryUsed: boolean("itinerary_used").default(false).notNull(),
 });
 
+export const destinationCoverSourceEnum = pgEnum("destination_cover_source", ["unsplash", "google"]);
+
+/**
+ * The community-chosen default cover photo for a destination (keyed by
+ * normalized "<local city name>|<countryCode>"), reused as the suggested
+ * cover for every future trip to that same destination, by any user. Only
+ * ever written when a user picks an Unsplash or Google suggestion from the
+ * cover picker — a personal gallery/camera photo never lands here, it stays
+ * only on that trip's own `coverImageUrl` (trips.data).
+ *
+ * Google photos: per Google's ToS, only `googlePlaceId` + `googlePhotoReference`
+ * are stored — never the resolved image URL. `googlePlaceId` lets the photo
+ * reference be re-fetched if it ever expires.
+ */
+export const destinationCovers = pgTable("destination_covers", {
+  id: serial("id").primaryKey(),
+  destinationKey: varchar("destinationKey", { length: 255 }).notNull(),
+  source: destinationCoverSourceEnum("source").notNull(),
+  // Unsplash — safe to store directly: it's Unsplash's own CDN URL, not a copy of the image.
+  unsplashPhotoId: varchar("unsplashPhotoId", { length: 64 }),
+  unsplashUrl: text("unsplashUrl"),
+  authorName: text("authorName"),
+  authorUrl: text("authorUrl"),
+  // Google — identifiers only; resolved to an actual photo URL fresh on every read.
+  googlePlaceId: varchar("googlePlaceId", { length: 255 }),
+  googlePhotoReference: text("googlePhotoReference"),
+  googleAttribution: text("googleAttribution"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+}, (table) => [
+  unique().on(table.destinationKey),
+]);
+
+export type DestinationCover = typeof destinationCovers.$inferSelect;
+export type InsertDestinationCover = typeof destinationCovers.$inferInsert;
+
 export type FreeAiUsage = typeof freeAiUsage.$inferSelect;
 export type InsertFreeAiUsage = typeof freeAiUsage.$inferInsert;

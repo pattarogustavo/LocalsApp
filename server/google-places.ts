@@ -195,6 +195,158 @@ export async function fetchCuratedPlaceDetails(
   }
 }
 
+/** A single candidate cover photo gathered from either Unsplash or Google, for the cover-picker sheet and for automatic selection. */
+export interface CoverCandidate {
+  /** Stable id for client-side list rendering/selection, e.g. "google:ChIJ...:0". */
+  id: string;
+  url: string;
+  source: "unsplash" | "google";
+  width?: number;
+  height?: number;
+  attribution: { name: string; url?: string };
+  unsplash?: { photoId: string; downloadLocation: string };
+  google?: { placeId: string; photoReference: string };
+}
+
+/** Google's `photos[].html_attributions[0]` is an HTML snippet, typically `<a href="...">Author Name</a>` — extracts the plain author name + profile link Google's ToS requires us to display. */
+export function parseGoogleAttribution(html: string | undefined): { name: string; url?: string } {
+  if (!html) return { name: "Google" };
+  const anchorMatch = html.match(/<a[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/i);
+  if (anchorMatch) {
+    return { name: anchorMatch[2].replace(/<[^>]+>/g, "").trim() || "Google", url: anchorMatch[1] };
+  }
+  const plain = html.replace(/<[^>]+>/g, "").trim();
+  return { name: plain || "Google" };
+}
+
+/** How many of Google's own tourist-attraction results (Nearby Search, already prominence-ranked) to consider when building the cover photo pool — bounds the whole flow to exactly 1 Nearby Search call. */
+const COVER_ATTRACTION_PLACES_WINDOW = 6;
+/** Of the attractions' pooled photos, how many we actually resolve to a real photo URL (each resolution is its own billed Places Photo call) — the real cost cap for the whole cover-candidate flow. */
+const MAX_GOOGLE_COVER_CANDIDATES = 6;
+/** A photo narrower than this is rejected as a cover candidate regardless of source. */
+const MIN_COVER_PHOTO_WIDTH = 1600;
+
+interface RawGooglePhoto {
+  photo_reference: string;
+  width?: number;
+  height?: number;
+  html_attributions?: string[];
+}
+
+/**
+ * Nearby-Search for the destination's main tourist attractions and pool their
+ * photos (Nearby Search already returns each place's `photos` array —
+ * reference/width/height/attribution — with no extra Place Details call
+ * needed). Filters to landscape + >=1600px wide. Returns RAW candidates
+ * (photo_reference, not yet resolved to a URL) — exactly ONE Google network
+ * call total for this step, regardless of how many places/photos it finds.
+ */
+async function fetchAttractionRawPhotos(
+  lat: number,
+  lng: number,
+  language: string | undefined,
+  debugSteps: string[],
+): Promise<{ placeId: string; photo: RawGooglePhoto }[]> {
+  if (!GOOGLE_PLACES_KEY) return [];
+  try {
+    const url = new URL("https://maps.googleapis.com/maps/api/place/nearbysearch/json");
+    url.searchParams.set("location", `${lat},${lng}`);
+    url.searchParams.set("radius", "15000");
+    url.searchParams.set("type", "tourist_attraction");
+    url.searchParams.set("language", mapToGoogleLanguage(language));
+    url.searchParams.set("key", GOOGLE_PLACES_KEY);
+    const res = await fetch(url.toString());
+    const data = (await res.json()) as any;
+    if (data.status !== "OK" && data.status !== "ZERO_RESULTS") {
+      debugSteps.push(`google-attractions: nearby search failed (${data.status})`);
+      return [];
+    }
+    const places: any[] = (data.results || []).slice(0, COVER_ATTRACTION_PLACES_WINDOW);
+    const pool: { placeId: string; photo: RawGooglePhoto }[] = [];
+    for (const place of places) {
+      const photos: RawGooglePhoto[] = (place.photos || []).slice(0, 2);
+      for (const photo of photos) {
+        if (!photo.photo_reference) continue;
+        const landscape = (photo.width || 0) > (photo.height || 0);
+        const wideEnough = (photo.width || 0) >= MIN_COVER_PHOTO_WIDTH;
+        if (!landscape || !wideEnough) continue;
+        pool.push({ placeId: place.place_id, photo });
+      }
+    }
+    debugSteps.push(`google-attractions: ${places.length} attraction(s), ${pool.length} candidate photo(s) passed the filter`);
+    return pool;
+  } catch (err) {
+    console.error("[google-places] attraction photo search failed:", err);
+    debugSteps.push("google-attractions: request failed");
+    return [];
+  }
+}
+
+/**
+ * Builds the resolved Google cover-candidate pool for a destination:
+ * tourist-attraction photos (landscape, >=1600px), resolved to actual photo
+ * URLs — capped at MAX_GOOGLE_COVER_CANDIDATES resolutions (the only other
+ * billed Google calls in this flow, beyond the single Nearby Search above).
+ */
+export async function fetchGoogleCoverCandidates(
+  lat: number | undefined,
+  lng: number | undefined,
+  language: string | undefined,
+  debugSteps: string[],
+): Promise<CoverCandidate[]> {
+  if (lat == null || lng == null) return [];
+  const raw = await fetchAttractionRawPhotos(lat, lng, language, debugSteps);
+  const toResolve = raw.slice(0, MAX_GOOGLE_COVER_CANDIDATES);
+  const resolved = await Promise.all(
+    toResolve.map(async ({ placeId, photo }, i) => {
+      const url = await resolveGooglePhotoUrl(photo.photo_reference);
+      if (!url) return null;
+      const candidate: CoverCandidate = {
+        id: `google:${placeId}:${i}`,
+        url,
+        source: "google",
+        width: photo.width,
+        height: photo.height,
+        attribution: parseGoogleAttribution(photo.html_attributions?.[0]),
+        google: { placeId, photoReference: photo.photo_reference },
+      };
+      return candidate;
+    }),
+  );
+  return resolved.filter((c): c is CoverCandidate => c != null);
+}
+
+/**
+ * Re-fetches a fresh photo_reference for a place_id — Google photo_references
+ * can expire, and `destination_covers` stores only the reference (never the
+ * resolved image), so this is how a stale reference gets replaced when a
+ * stored cover fails to resolve.
+ */
+export async function refreshGooglePhotoReferenceForPlace(
+  placeId: string,
+  language?: string,
+): Promise<{ photoReference: string; attribution: { name: string; url?: string } } | undefined> {
+  if (!GOOGLE_PLACES_KEY) return undefined;
+  try {
+    const url = new URL("https://maps.googleapis.com/maps/api/place/details/json");
+    url.searchParams.set("place_id", placeId);
+    url.searchParams.set("fields", "photos");
+    url.searchParams.set("language", mapToGoogleLanguage(language));
+    url.searchParams.set("key", GOOGLE_PLACES_KEY);
+    const res = await fetch(url.toString());
+    const data = (await res.json()) as any;
+    if (data.status !== "OK") return undefined;
+    const photos: RawGooglePhoto[] = data.result?.photos || [];
+    const bestRef = pickBestGooglePhoto(photos);
+    if (!bestRef) return undefined;
+    const bestPhoto = photos.find((p) => p.photo_reference === bestRef);
+    return { photoReference: bestRef, attribution: parseGoogleAttribution(bestPhoto?.html_attributions?.[0]) };
+  } catch (err) {
+    console.error(`[google-places] photo reference refresh failed for place_id=${placeId}:`, err);
+    return undefined;
+  }
+}
+
 /**
  * Resolve a destination/place name (optionally scoped by country) to its
  * Google Places place_id via Text Search — used to match a destination

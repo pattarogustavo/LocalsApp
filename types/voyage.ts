@@ -79,11 +79,15 @@ export interface Destination {
   id: string;
   name: string;
   country: string;
+  /** ISO 3166-1 alpha-2 country code (e.g. "FR"), from Google Place Details — used to key the cover-photo picker/suggestions. */
+  countryCode?: string;
   days: number;
   placeId?: string;
   lat?: number;
   lng?: number;
   imageUrl?: string;
+  /** Author credit for `imageUrl`, when it came from Unsplash or Google (never set for a user's own gallery/camera photo). */
+  imageAttribution?: { name: string; url?: string };
   // Currency used in this destination country
   currency?: string;
   // Cached AI-suggested places for this destination, generated once and persisted
@@ -311,6 +315,8 @@ export interface Trip {
   /** Last currency picked in the "Nova Despesa" form for this trip, so it's remembered as the next default. */
   lastExpenseCurrency?: string;
   coverImageUrl?: string;
+  /** Author credit for `coverImageUrl`, when it came from Unsplash or Google (never set for a user's own gallery/camera photo). */
+  coverImageAttribution?: { name: string; url?: string };
   aiGeneratedItinerary?: boolean;
   cityTransportMode?: CityTransportMode;
   photos?: TripPhoto[];  // shared photo album

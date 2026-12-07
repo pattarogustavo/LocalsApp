@@ -224,6 +224,12 @@ export const en: Translations = {
     coverMenuRevertOriginal: 'Revert to original photo',
     coverMenuOpenCamera: 'Open camera',
     coverMenuChooseGallery: 'Choose from gallery',
+    coverPickerTitle: 'Choose a cover photo',
+    coverPickerSuggestions: 'Suggestions',
+    coverPickerUseMyPhoto: 'Use my own photo',
+    coverPickerLoading: 'Loading suggestions…',
+    coverPickerEmpty: 'No suggestions available right now',
+    coverPickerPhotoBy: 'Photo by {name}',
   },
 
   itinerary: {

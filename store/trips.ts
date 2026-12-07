@@ -119,7 +119,7 @@ interface TripsState {
   addPhoto: (tripId: string, photo: TripPhoto) => Promise<void>;
   removePhoto: (tripId: string, photoId: string) => Promise<void>;
   // Cover image
-  updateCoverImage: (tripId: string, url: string) => Promise<void>;
+  updateCoverImage: (tripId: string, url: string, attribution?: { name: string; url?: string }) => Promise<void>;
   // Itinerary stop editing
   updateItineraryStop: (tripId: string, dayIndex: number, stopId: string, updates: Partial<ItineraryStop>) => Promise<void>;
   removeItineraryStop: (tripId: string, dayIndex: number, stopId: string) => Promise<void>;
@@ -895,8 +895,8 @@ export const useTripsStore = create<TripsState>((set, get) => {
     }), 'removePhoto');
   },
 
-  updateCoverImage: async (tripId: string, url: string) => {
-    await applyTripWrite(tripId, (t) => ({ ...t, coverImageUrl: url }), 'updateCoverImage');
+  updateCoverImage: async (tripId: string, url: string, attribution?: { name: string; url?: string }) => {
+    await applyTripWrite(tripId, (t) => ({ ...t, coverImageUrl: url, coverImageAttribution: url ? attribution : undefined }), 'updateCoverImage');
   },
 
   // ─── Itinerary Stop Editing ────────────────────────────────────────────────

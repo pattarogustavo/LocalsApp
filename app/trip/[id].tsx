@@ -7,7 +7,6 @@ import {
   ImageBackground,
   Dimensions,
   Alert,
-  ActionSheetIOS,
   Platform,
   Modal,
   StyleSheet,
@@ -38,6 +37,7 @@ import { ItineraryBlock } from '@/components/trip/itinerary-block';
 import { AccommodationBlock } from '@/components/trip/accommodation-block';
 import { TripPhotosBlock } from '@/components/trip/photos-block';
 import { TransportSummaryCard } from '@/components/trip/next-transport-card';
+import { CoverPickerSheet, type CoverCandidate } from '@/components/cover-picker-sheet';
 import { useColors } from '@/hooks/use-colors';
 import { useTripPermissions, type TripPermissions, type TripRole } from '@/hooks/use-trip-permissions';
 import { handlePaywallError } from '@/hooks/use-paywall-guard';
@@ -199,6 +199,13 @@ function getHeroImage(trip: any): string {
   }
   // 4. Default travel image (source.unsplash.com is deprecated/broken)
   return DESTINATION_IMAGES.default;
+}
+
+/** Author credit to show alongside getHeroImage's pick, when the source requires it — undefined for a user's own photo or the static fallback map (no credit data attached). */
+function getHeroImageAttribution(trip: any): { name: string; url?: string } | undefined {
+  if (trip?.coverImageUrl) return trip?.coverImageAttribution;
+  if (trip?.destinations?.[0]?.imageUrl) return trip?.destinations?.[0]?.imageAttribution;
+  return undefined;
 }
 
 type TabKey = 'geral' | 'transporte' | 'hospedagem' | 'lugares' | 'fotos' | 'despesas' | 'documentos' | 'historia';
@@ -430,7 +437,7 @@ function EditDestinationsModal({
         setDestinations((prev) =>
           prev.map((d) =>
             d.placeId === prediction.placeId
-              ? { ...d, lat: details.lat, lng: details.lng, imageUrl: details.imageUrl, country: details.country || d.country }
+              ? { ...d, lat: details.lat, lng: details.lng, imageUrl: details.imageUrl, imageAttribution: details.imageAttribution, country: details.country || d.country, countryCode: details.countryCode || d.countryCode }
               : d
           )
         );
@@ -653,6 +660,8 @@ export default function TripDetailScreen() {
   const [showEditDate, setShowEditDate] = useState(false);
   const [showEditDests, setShowEditDests] = useState(false);
   const [showCurrencySettings, setShowCurrencySettings] = useState(false);
+  const [showCoverPicker, setShowCoverPicker] = useState(false);
+  const chooseCoverMutation = trpc.places.chooseCover.useMutation();
 
   // Copies a freshly picked/captured photo out of the picker's temp location
   // (which iOS may clean up) into the app's own documents directory, so the
@@ -705,34 +714,20 @@ export default function TripDetailScreen() {
     await updateCoverImage(trip!.id, '');
   };
 
-  const handlePickCoverPhoto = () => {
-    const hasCustomCover = !!trip?.coverImageUrl;
-    const keepOrRevertLabel = hasCustomCover ? t.trip.coverMenuRevertOriginal : t.trip.coverMenuKeepOriginal;
-
-    if (Platform.OS === 'ios') {
-      const options = [keepOrRevertLabel, t.trip.coverMenuOpenCamera, t.trip.coverMenuChooseGallery, t.common.cancel];
-      const cancelButtonIndex = options.length - 1;
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options, cancelButtonIndex, destructiveButtonIndex: hasCustomCover ? 0 : undefined },
-        (buttonIndex) => {
-          if (buttonIndex === 0) {
-            if (hasCustomCover) handleRevertToOriginal();
-          } else if (buttonIndex === 1) {
-            handleOpenCamera();
-          } else if (buttonIndex === 2) {
-            handleChooseFromGallery();
-          }
-        }
-      );
-    } else {
-      Alert.alert('', '', [
-        ...(hasCustomCover
-          ? [{ text: keepOrRevertLabel, onPress: handleRevertToOriginal }]
-          : [{ text: keepOrRevertLabel, onPress: () => {} }]),
-        { text: t.trip.coverMenuOpenCamera, onPress: handleOpenCamera },
-        { text: t.trip.coverMenuChooseGallery, onPress: handleChooseFromGallery },
-        { text: t.common.cancel, style: 'cancel' },
-      ]);
+  // Only an Unsplash/Google suggestion reaches this — "Usar foto minha" goes
+  // straight through handleOpenCamera/handleChooseFromGallery instead, and
+  // never calls chooseCover (so a personal photo never becomes another
+  // user's default for this destination — see server/routers.ts chooseCover).
+  const handlePickCoverCandidate = async (candidate: CoverCandidate) => {
+    setShowCoverPicker(false);
+    const firstDest = trip?.destinations?.[0];
+    await updateCoverImage(trip!.id, candidate.url, candidate.attribution);
+    if (firstDest) {
+      chooseCoverMutation.mutate({
+        destinationName: firstDest.name,
+        countryCode: firstDest.countryCode,
+        candidate,
+      });
     }
   };
 
@@ -748,6 +743,7 @@ export default function TripDetailScreen() {
   }
 
   const heroImage = getHeroImage(trip);
+  const heroAttribution = getHeroImageAttribution(trip);
   const tripName = getTripName(trip, t);
   const countryName = trip.destinations.map((d) => d.country || d.name).join(', ');
 
@@ -826,7 +822,7 @@ export default function TripDetailScreen() {
 
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {permissions.canEdit && (
-                    <TouchableOpacity onPress={handlePickCoverPhoto} style={[styles.heroBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
+                    <TouchableOpacity onPress={() => setShowCoverPicker(true)} style={[styles.heroBtn, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
                       <Ionicons name="camera-outline" size={16} color="#fff" />
                     </TouchableOpacity>
                   )}
@@ -856,6 +852,11 @@ export default function TripDetailScreen() {
                 </TouchableOpacity>
               </View>
               <Text style={styles.heroSubtitle}>{countryName}</Text>
+              {heroAttribution && (
+                <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 10, marginTop: 2 }} numberOfLines={1}>
+                  {t.trip.coverPickerPhotoBy.replace('{name}', heroAttribution.name)}
+                </Text>
+              )}
             </LinearGradient>
           </ImageBackground>
           {/* Short gradient transition into the page background, so the
@@ -977,6 +978,22 @@ export default function TripDetailScreen() {
         tripId={trip.id}
         currency={trip.currency}
         expenses={trip.expenses}
+      />
+
+      {/* Cover Picker Sheet */}
+      <CoverPickerSheet
+        visible={showCoverPicker}
+        onClose={() => setShowCoverPicker(false)}
+        destinationName={trip.destinations?.[0]?.name || ''}
+        country={trip.destinations?.[0]?.country}
+        countryCode={trip.destinations?.[0]?.countryCode}
+        lat={trip.destinations?.[0]?.lat}
+        lng={trip.destinations?.[0]?.lng}
+        hasCustomCover={!!trip.coverImageUrl}
+        onPickCandidate={handlePickCoverCandidate}
+        onOpenCamera={() => { setShowCoverPicker(false); handleOpenCamera(); }}
+        onChooseGallery={() => { setShowCoverPicker(false); handleChooseFromGallery(); }}
+        onRevert={() => { setShowCoverPicker(false); handleRevertToOriginal(); }}
       />
     </View>
   );

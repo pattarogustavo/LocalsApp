@@ -102,7 +102,7 @@ export function CreateTripSheet({ visible, onClose, onCreated }: CreateTripSheet
         setDestinations((prev) =>
           prev.map((d) =>
             d.id === tempId
-              ? { ...d, lat: details.lat, lng: details.lng, imageUrl: details.imageUrl, name: details.name || d.name, country: details.country || d.country }
+              ? { ...d, lat: details.lat, lng: details.lng, imageUrl: details.imageUrl, imageAttribution: details.imageAttribution, name: details.name || d.name, country: details.country || d.country, countryCode: details.countryCode || d.countryCode }
               : d
           )
         );
