@@ -157,6 +157,7 @@ export async function getSubscriptionStatus(userId: number) {
     subscriptionPlan: users.subscriptionPlan,
     subscriptionExpiresAt: users.subscriptionExpiresAt,
     revenuecatUserId: users.revenuecatUserId,
+    openId: users.openId,
   }).from(users).where(eq(users.id, userId)).limit(1);
   if (!result.length) return null;
   const row = result[0];

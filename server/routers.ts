@@ -32,6 +32,7 @@ import {
 } from "./cache";
 
 import { GOOGLE_PLACES_KEY, mapToGoogleLanguage, fetchCuratedPlaceDetails, resolvePlacesLocationBias, resolveLocalLanguageForCountry, type CoverCandidate } from "./google-places";
+import { fetchRevenueCatActiveEntitlement } from "./revenuecat";
 import {
   buildDestinationKey,
   getStoredDestinationCover,
@@ -209,8 +210,38 @@ export function throwPaywallRequired(message = "Assine para continuar usando a I
   throw new TRPCError({ code: "PAYMENT_REQUIRED", message });
 }
 
-export async function isProUser(userId: number): Promise<boolean> {
+/**
+ * `db.getSubscriptionStatus`, with a fallback to a live RevenueCat lookup
+ * when the DB says the user isn't active — catches a promotional
+ * entitlement granted from the RevenueCat dashboard, which doesn't fire a
+ * webhook event processRevenueCatWebhook (above) recognizes, so the DB
+ * would otherwise never learn about it. When the live lookup finds an
+ * active entitlement, persists it so later calls hit the DB directly
+ * again (and so the Profile screen / subscription.status reflect it too,
+ * not just the AI-gating checks that route through isProUser).
+ */
+async function getSubscriptionStatusWithRevenueCatFallback(userId: number) {
   const status = await db.getSubscriptionStatus(userId);
+  if (!status || status.subscriptionStatus === "active" || !status.openId) return status;
+
+  const live = await fetchRevenueCatActiveEntitlement(status.openId);
+  if (!live?.active) return status;
+
+  await db.updateSubscriptionStatus(userId, {
+    subscriptionStatus: "active",
+    subscriptionPlan: live.plan ?? undefined,
+    subscriptionExpiresAt: live.expiresAt ?? null,
+  });
+  return {
+    ...status,
+    subscriptionStatus: "active" as const,
+    subscriptionPlan: live.plan ?? status.subscriptionPlan,
+    subscriptionExpiresAt: live.expiresAt ?? status.subscriptionExpiresAt,
+  };
+}
+
+export async function isProUser(userId: number): Promise<boolean> {
+  const status = await getSubscriptionStatusWithRevenueCatFallback(userId);
   return !!status && status.subscriptionStatus === "active";
 }
 
@@ -1355,7 +1386,7 @@ export const appRouter = router({
      * data was sitting in the local cache from a previous session.
      */
     me: protectedProcedure.query(async ({ ctx }) => {
-      const status = await db.getSubscriptionStatus(ctx.user.id);
+      const status = await getSubscriptionStatusWithRevenueCatFallback(ctx.user.id);
       return {
         name: ctx.user.name ?? null,
         bio: ctx.user.bio ?? null,
@@ -1649,7 +1680,7 @@ Responda APENAS com JSON válido neste formato exato:
      * Get current subscription status for the authenticated user.
      */
     status: protectedProcedure.query(async ({ ctx }) => {
-      const status = await db.getSubscriptionStatus(ctx.user.id);
+      const status = await getSubscriptionStatusWithRevenueCatFallback(ctx.user.id);
       if (!status) return null;
       return {
         status: status.subscriptionStatus,

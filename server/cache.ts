@@ -51,9 +51,13 @@ export const AI_DESTINATION_INFO_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 da
 /** Cover-photo candidate pool (Unsplash + Google) per destination — long TTL since the underlying search results rarely change, and this is what bounds the number of Google Places calls per destination. */
 export const COVER_CANDIDATES_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
 
+/** Live RevenueCat subscriber lookup (fallback for grants the webhook doesn't recognize, e.g. a promotional entitlement) — short TTL so a non-Pro user re-checks reasonably soon after being granted one, without hitting RevenueCat on every single gated request. */
+export const REVENUECAT_ENTITLEMENT_CACHE_TTL_MS = 1000 * 60 * 10; // 10 minutes
+
 export const suggestPlacesCache = new LruTtlCache<unknown>(300);
 export const destinationInfoCache = new LruTtlCache<unknown>(300);
 export const coverCandidatesCache = new LruTtlCache<unknown>(500);
+export const revenueCatEntitlementCache = new LruTtlCache<unknown>(500);
 
 /** Lowercases/trims/collapses-whitespace so near-identical inputs share a cache key. */
 export function normalizeCacheKeyPart(value: string | undefined | null): string {
