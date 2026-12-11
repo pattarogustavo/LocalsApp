@@ -45,6 +45,7 @@ import * as catalog from "./catalog";
 import { fetchRates } from "./exchange-rates";
 import { checkRateLimit } from "./rate-limit";
 import { isValidUsernameFormat } from "../shared/username";
+import { normalizeAdbTimestamp } from "../shared/flight-time";
 
 const AERODATABOX_KEY = process.env.AERODATABOX_RAPIDAPI_KEY || "";
 const AERODATABOX_HOST = 'aerodatabox.p.rapidapi.com';
@@ -1337,10 +1338,23 @@ function mapAdbFlight(f: any, fallbackOrigin = '', fallbackDest = '') {
   const arr = f.arrival || {};
   const flightNum = f.number || f.iataNumber || '';
   const airline = f.airline?.name || '';
-  const depTime = dep.scheduledTime?.utc || dep.scheduledTime?.local || '';
-  const arrTime = arr.scheduledTime?.utc || arr.scheduledTime?.local || '';
-  const depActual = dep.actualTime?.utc || dep.actualTime?.local || '';
-  const arrActual = arr.actualTime?.utc || arr.actualTime?.local || '';
+  // `departureTime`/`arrivalTime` are the WALL-CLOCK time at each airport
+  // (AeroDataBox's own `.local` field, stripped of its offset) — what a
+  // traveler actually reads off a departure board, and what the UI must
+  // always show, independent of the viewing device's current timezone. The
+  // `*Utc` companions are the true instants, needed for duration math,
+  // "has this passed yet" checks, and notification scheduling — never for
+  // display (see shared/flight-time.ts for why these can't be the same
+  // string: AeroDataBox previously had this storing `.utc` as the display
+  // value, which is how a raw "2027-01-30 06:20Z" ended up on screen).
+  const depTime = normalizeAdbTimestamp(dep.scheduledTime?.local, { stripOffset: true });
+  const arrTime = normalizeAdbTimestamp(arr.scheduledTime?.local, { stripOffset: true });
+  const depTimeUtc = normalizeAdbTimestamp(dep.scheduledTime?.utc);
+  const arrTimeUtc = normalizeAdbTimestamp(arr.scheduledTime?.utc);
+  const depActual = normalizeAdbTimestamp(dep.actualTime?.local, { stripOffset: true });
+  const arrActual = normalizeAdbTimestamp(arr.actualTime?.local, { stripOffset: true });
+  const depActualUtc = normalizeAdbTimestamp(dep.actualTime?.utc);
+  const arrActualUtc = normalizeAdbTimestamp(arr.actualTime?.utc);
   return {
     flightNumber: flightNum,
     airline,
@@ -1350,12 +1364,22 @@ function mapAdbFlight(f: any, fallbackOrigin = '', fallbackDest = '') {
     destinationCity: arr.airport?.municipalityName || arr.airport?.name || '',
     departureTime: depTime,
     arrivalTime: arrTime,
-    departureActual: depActual,
-    arrivalActual: arrActual,
+    departureTimeUtc: depTimeUtc || undefined,
+    arrivalTimeUtc: arrTimeUtc || undefined,
+    departureActual: depActual || undefined,
+    arrivalActual: arrActual || undefined,
+    departureActualUtc: depActualUtc || undefined,
+    arrivalActualUtc: arrActualUtc || undefined,
+    originTimeZone: dep.airport?.timeZone || undefined,
+    destinationTimeZone: arr.airport?.timeZone || undefined,
     terminal: dep.terminal || '',
     gate: dep.gate || '',
     status: (f.status || 'scheduled').toLowerCase(),
-    duration: calcDuration(depTime, arrTime),
+    // Duration MUST be computed from the true UTC instants, never the
+    // per-airport local wall-clock strings — those aren't on the same
+    // timeline (subtracting LHR's "14:05" from GRU's "23:40" naively would
+    // be meaningless, since they're in different timezones).
+    duration: calcDuration(depTimeUtc, arrTimeUtc),
   };
 }
 

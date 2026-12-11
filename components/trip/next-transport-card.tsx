@@ -6,6 +6,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useAuthStore } from '@/store/auth';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
+import { formatNaiveLocalTime, formatShortDate } from '@/utils/date-locale';
+import { naiveLocalDayOffset } from '@/shared/flight-time';
 
 function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -32,33 +34,6 @@ function getStatusColors(colors: ThemeColorPalette): Record<string, string> {
     arrived: colors.statusArrived,
     cancelled: colors.error,
   };
-}
-
-function formatTime(iso: string): string {
-  if (!iso) return '--:--';
-  if (iso.includes('T')) {
-    const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
-  return iso;
-}
-
-const MONTHS_LOWERCASE: Record<string, string[]> = {
-  pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
-  en: ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'],
-  es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
-  fr: ['jan', 'fév', 'mar', 'avr', 'mai', 'jun', 'jul', 'aoû', 'sep', 'oct', 'nov', 'déc'],
-  de: ['jan', 'feb', 'mär', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'],
-  it: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
-};
-
-function formatDate(iso: string, lang?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const day = String(d.getDate()).padStart(2, '0');
-  const code = lang?.slice(0, 2).toLowerCase();
-  const months = (code && MONTHS_LOWERCASE[code]) || MONTHS_LOWERCASE.pt;
-  return `${day} ${months[d.getMonth()]}`;
 }
 
 function getDaysUntil(iso: string): number | null {
@@ -98,17 +73,20 @@ function getNextTransport(
 
   const now = new Date();
 
-  // 1. Prefer transports with a real departureTime that hasn't passed yet
-  const withTime = transports.filter(
-    (t) => t.flight?.departureTime && new Date(t.flight.departureTime) > now,
-  );
+  // 1. Prefer transports with a real departure instant that hasn't passed
+  //    yet — departureTimeUtc (true instant) when available, never the
+  //    naive local departureTime, which isn't comparable against `now`
+  //    once the device's timezone differs from the origin airport's.
+  const withTime = transports.filter((t) => {
+    const instant = t.flight?.departureTimeUtc || t.flight?.departureTime;
+    return instant && new Date(instant) > now;
+  });
   if (withTime.length > 0) {
-    // Sort ascending by departure time
-    withTime.sort(
-      (a, b) =>
-        new Date(a.flight!.departureTime!).getTime() -
-        new Date(b.flight!.departureTime!).getTime(),
-    );
+    withTime.sort((a, b) => {
+      const aInstant = a.flight!.departureTimeUtc || a.flight!.departureTime!;
+      const bInstant = b.flight!.departureTimeUtc || b.flight!.departureTime!;
+      return new Date(aInstant).getTime() - new Date(bInstant).getTime();
+    });
     return withTime[0];
   }
 
@@ -197,6 +175,9 @@ export function NextTransportCard({ transports, destinations, startDate, onPress
   const origin = f?.origin || next.leg?.split(' → ')[0] || '---';
   const destination = f?.destination || next.leg?.split(' → ')[1] || '---';
 
+  // Arrival lands on a different local calendar day than departure (e.g. an overnight flight) — show "+1"/"+2".
+  const arrivalDayOffset = naiveLocalDayOffset(f?.departureTime, f?.arrivalTime);
+
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>
       {/* Header */}
@@ -223,10 +204,10 @@ export function NextTransportCard({ transports, destinations, startDate, onPress
         <View style={styles.endpoint}>
           <Text style={styles.airportCode}>{origin}</Text>
           {f?.departureTime ? (
-            <Text style={styles.timeText}>{formatTime(f.departureTime)}</Text>
+            <Text style={styles.timeText}>{formatNaiveLocalTime(f.departureTime)}</Text>
           ) : null}
           {f?.departureTime ? (
-            <Text style={styles.dateText}>{formatDate(f.departureTime, preferredLanguage)}</Text>
+            <Text style={styles.dateText}>{formatShortDate(f.departureTime, preferredLanguage)}</Text>
           ) : null}
         </View>
 
@@ -251,10 +232,13 @@ export function NextTransportCard({ transports, destinations, startDate, onPress
         <View style={[styles.endpoint, { alignItems: 'flex-end' }]}>
           <Text style={styles.airportCode}>{destination}</Text>
           {f?.arrivalTime ? (
-            <Text style={styles.timeText}>{formatTime(f.arrivalTime)}</Text>
+            <Text style={styles.timeText}>{formatNaiveLocalTime(f.arrivalTime)}</Text>
           ) : null}
           {f?.arrivalTime ? (
-            <Text style={styles.dateText}>{formatDate(f.arrivalTime, preferredLanguage)}</Text>
+            <Text style={styles.dateText}>
+              {formatShortDate(f.arrivalTime, preferredLanguage)}
+              {arrivalDayOffset ? ` +${arrivalDayOffset}` : ''}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -491,6 +475,7 @@ function SummaryFlightCard({ transport }: { transport: Transport }) {
   const statusLabel = FLIGHT_STATUS_LABELS_LOCAL[f.status || 'scheduled'];
   const depTime = f.departureActual && f.departureActual !== f.departureTime ? f.departureActual : f.departureTime;
   const arrTime = f.arrivalActual && f.arrivalActual !== f.arrivalTime ? f.arrivalActual : f.arrivalTime;
+  const dayOffset = naiveLocalDayOffset(depTime, arrTime);
 
   return (
     <View style={summaryStyles.flightCard}>
@@ -502,7 +487,7 @@ function SummaryFlightCard({ transport }: { transport: Transport }) {
         <View style={summaryStyles.endpoint}>
           <Text style={summaryStyles.cityName} numberOfLines={1}>{f.originCity || f.origin || '---'}</Text>
           <Text style={summaryStyles.iata}>{f.origin || '---'}</Text>
-          <Text style={summaryStyles.time}>{formatTime(depTime)}</Text>
+          <Text style={summaryStyles.time}>{formatNaiveLocalTime(depTime)}</Text>
         </View>
         <View style={summaryStyles.middle}>
           <View style={summaryStyles.lineRow}>
@@ -517,7 +502,7 @@ function SummaryFlightCard({ transport }: { transport: Transport }) {
         <View style={[summaryStyles.endpoint, { alignItems: 'flex-end' }]}>
           <Text style={summaryStyles.cityName} numberOfLines={1}>{f.destinationCity || f.destination || '---'}</Text>
           <Text style={summaryStyles.iata}>{f.destination || '---'}</Text>
-          <Text style={summaryStyles.time}>{formatTime(arrTime)}</Text>
+          <Text style={summaryStyles.time}>{formatNaiveLocalTime(arrTime)}{dayOffset ? ` +${dayOffset}` : ''}</Text>
         </View>
       </View>
       <View style={summaryStyles.footer}>
@@ -608,9 +593,14 @@ function SummaryGenericCard({ transport }: { transport: Transport }) {
   );
 }
 
-// Returns the ISO departure datetime for a transport, regardless of mode.
+// Returns a real, comparable departure INSTANT for a transport, regardless
+// of mode — flight.departureTimeUtc (a true instant) when available, since
+// flight.departureTime is the origin airport's naive local wall-clock and
+// isn't comparable against `now` once the device's timezone differs from
+// it. Car/train/bus/other store a true instant already (no per-place
+// timezone data exists for those to do otherwise).
 function getTransportDepartureTime(t: Transport): string | undefined {
-  return t.flight?.departureTime || t.car?.departureTime || t.trainBusFerry?.departureTime || t.other?.departureTime;
+  return t.flight?.departureTimeUtc || t.flight?.departureTime || t.car?.departureTime || t.trainBusFerry?.departureTime || t.other?.departureTime;
 }
 
 // Picks the transport with the closest departure datetime that hasn't passed yet.

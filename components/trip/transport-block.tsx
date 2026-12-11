@@ -28,6 +28,8 @@ import { getTranslations } from '@/i18n';
 import { useColors } from '@/hooks/use-colors';
 import { type ThemeColorPalette } from '@/constants/theme';
 import type { TripPermissions } from '@/hooks/use-trip-permissions';
+import { toNaiveLocalIso, naiveLocalDayOffset } from '@/shared/flight-time';
+import { formatShortDateTime } from '@/utils/date-locale';
 
 function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -105,7 +107,10 @@ async function scheduleFlightNotifications(transport: Transport): Promise<string
 
   const t = getTranslations(useAuthStore.getState().preferredLanguage ?? 'pt');
   const ids: string[] = [];
-  const depDate = new Date(f.departureTime);
+  // The true instant, never the naive local departureTime — this runs
+  // whenever the trip is saved/opened, which may be from a device in a
+  // different timezone than the origin airport.
+  const depDate = new Date(f.departureTimeUtc || f.departureTime);
   const route = `${f.origin} → ${f.destination}`;
 
   // Check-in reminder: 24h before
@@ -161,6 +166,7 @@ function FlightCard({
   canEdit: boolean;
 }) {
   const t = useTranslation();
+  const preferredLanguage = useAuthStore((s) => s.preferredLanguage);
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const FLIGHT_STATUS_COLORS = useMemo(() => getFlightStatusColors(colors), [colors]);
@@ -182,6 +188,7 @@ function FlightCard({
     ? f.departureActual : f.departureTime;
   const arrTime = f.arrivalActual && f.arrivalActual !== f.arrivalTime
     ? f.arrivalActual : f.arrivalTime;
+  const arrivalDayOffset = naiveLocalDayOffset(depTime, arrTime);
 
   return (
     <View style={styles.flightCard}>
@@ -212,7 +219,7 @@ function FlightCard({
             {f.originCity || f.origin || '---'}
           </Text>
           <Text style={styles.flightIATA}>{f.origin || '---'}</Text>
-          <Text style={styles.flightTime}>{formatTime(depTime)}</Text>
+          <Text style={styles.flightTime}>{formatShortDateTime(depTime, preferredLanguage)}</Text>
         </View>
 
         {/* Middle: flight number + line + duration */}
@@ -236,7 +243,10 @@ function FlightCard({
             {f.destinationCity || f.destination || '---'}
           </Text>
           <Text style={styles.flightIATA}>{f.destination || '---'}</Text>
-          <Text style={styles.flightTime}>{formatTime(arrTime)}</Text>
+          <Text style={styles.flightTime}>
+            {formatShortDateTime(arrTime, preferredLanguage)}
+            {arrivalDayOffset ? ` +${arrivalDayOffset}` : ''}
+          </Text>
         </View>
       </View>
 
@@ -708,14 +718,16 @@ function AddTransportModal({
     let carInfo: CarInfo | undefined;
     if (mode === 'car') {
       const durationSec = carRouteResult?.durationSeconds || 0;
-      const depTime = durationSec > 0
-        ? new Date(carArrival!.getTime() - durationSec * 1000).toISOString()
-        : undefined;
+      const depDate = durationSec > 0 ? new Date(carArrival!.getTime() - durationSec * 1000) : undefined;
       carInfo = {
         originAddress: carOriginPlace?.fullDescription || carOrigin.trim(),
         destinationAddress: carDestPlace?.fullDescription || carDest.trim(),
-        desiredArrivalTime: carArrival!.toISOString(),
-        departureTime: depTime,
+        // Naive local (what's displayed, never reinterpreted through a later device-timezone change) + the true
+        // instant captured right now, from the same Date, for "is this in the future"/notification math.
+        desiredArrivalTime: toNaiveLocalIso(carArrival!),
+        desiredArrivalTimeUtc: carArrival!.toISOString(),
+        departureTime: depDate ? toNaiveLocalIso(depDate) : undefined,
+        departureTimeUtc: depDate ? depDate.toISOString() : undefined,
         travelDuration: carRouteResult?.duration,
         travelDurationSeconds: durationSec || undefined,
         distanceText: carRouteResult?.distance,
@@ -737,8 +749,14 @@ function AddTransportModal({
           destinationCity: selectedFlight.destinationCity,
           departureTime: selectedFlight.departureTime,
           arrivalTime: selectedFlight.arrivalTime,
+          departureTimeUtc: selectedFlight.departureTimeUtc,
+          arrivalTimeUtc: selectedFlight.arrivalTimeUtc,
           departureActual: selectedFlight.departureActual,
           arrivalActual: selectedFlight.arrivalActual,
+          departureActualUtc: selectedFlight.departureActualUtc,
+          arrivalActualUtc: selectedFlight.arrivalActualUtc,
+          originTimeZone: selectedFlight.originTimeZone,
+          destinationTimeZone: selectedFlight.destinationTimeZone,
           duration: selectedFlight.duration,
           terminal: selectedFlight.terminal || undefined,
           gate: selectedFlight.gate || undefined,
@@ -783,7 +801,7 @@ function AddTransportModal({
       try {
         const granted = await requestNotifPermission();
         if (granted) {
-          const depDate = new Date(carInfo.departureTime);
+          const depDate = new Date(carInfo.departureTimeUtc || carInfo.departureTime);
           const alertDate = new Date(depDate.getTime() - 60 * 60 * 1000); // 1h before
           if (alertDate > new Date()) {
             const id = await Notifications.scheduleNotificationAsync({

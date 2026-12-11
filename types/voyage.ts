@@ -12,10 +12,16 @@ export interface FlightInfo {
   originCity?: string;      // Full city/airport name e.g. São Paulo
   destination: string;      // IATA code e.g. LHR
   destinationCity?: string; // Full city/airport name e.g. Londres
-  departureTime: string;
-  arrivalTime: string;
-  departureActual?: string; // actual departure time if different
+  departureTime: string;    // LOCAL wall-clock time at `origin` airport, naive ISO (no Z/offset) — always what's displayed
+  arrivalTime: string;      // LOCAL wall-clock time at `destination` airport, naive ISO
+  departureTimeUtc?: string; // true UTC instant — for ordering/duration/"has this passed" math, never for display
+  arrivalTimeUtc?: string;
+  departureActual?: string; // actual departure time if different (same naive-local convention as departureTime)
   arrivalActual?: string;   // actual arrival time if different
+  departureActualUtc?: string;
+  arrivalActualUtc?: string;
+  originTimeZone?: string;      // IANA tz name, e.g. "America/Sao_Paulo"
+  destinationTimeZone?: string; // IANA tz name, e.g. "Europe/London"
   duration: string;
   terminal?: string;
   gate?: string;
@@ -26,8 +32,12 @@ export interface FlightInfo {
 export interface CarInfo {
   originAddress: string;       // e.g. "Aeroporto de Guarulhos, SP"
   destinationAddress: string;  // e.g. "Hotel Colosseo, Roma"
-  desiredArrivalTime: string;  // ISO datetime string
-  departureTime?: string;      // calculated: desiredArrivalTime - travelDuration
+  desiredArrivalTime: string;  // naive local ISO (no Z/offset) — the wall-clock moment the user picked, always displayed as-is
+  departureTime?: string;      // calculated: desiredArrivalTime - travelDuration, same naive-local convention
+  // True instants, captured once at entry time (same Date the user picked, before any device-timezone change) — for
+  // "is this in the future"/notification-scheduling math only, never for display. See shared/flight-time.ts.
+  desiredArrivalTimeUtc?: string;
+  departureTimeUtc?: string;
   travelDuration?: string;     // e.g. "1h30"
   travelDurationSeconds?: number;
   distanceText?: string;       // e.g. "45 km"
